@@ -3128,13 +3128,13 @@ async def warno_banner(request: Request):
                     <label style="font-size:12px;color:#bbb;cursor:pointer;margin-left:6px;"><input type="radio" name="meal_plan" value="out" {'checked' if my_rsvp == "attending" and not my_meal_plan else ''} style="accent-color:#888;"> Out</label>"""
             rsvp_buttons = f"""
             <div id="warno-rsvp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <form onclick="event.stopPropagation();event.preventDefault();" hx-post="/api/events/{event.id}/rsvp" hx-swap="none" hx-on::after-request="htmx.ajax('GET','/api/events/warno-banner','#warno-banner-area')" style="display:inline;">
+                <form onclick="event.stopPropagation();" hx-post="/api/events/{event.id}/rsvp" hx-swap="none" hx-on::after-request="htmx.ajax('GET','/api/events/warno-banner','#warno-banner-area')" style="display:inline;">
                     <input type="hidden" name="status" value="attending">{meal_radios}
                     <button type="submit" onclick="event.stopPropagation();" style="padding:6px 16px;border-radius:4px;font-weight:600;font-size:13px;cursor:pointer;border:2px solid #2e7d32;background:transparent;color:#2e7d32;{attending_cls}">
                         ✓ Attending
                     </button>
                 </form>
-                <form onclick="event.stopPropagation();event.preventDefault();" hx-post="/api/events/{event.id}/rsvp" hx-swap="none" hx-on::after-request="htmx.ajax('GET','/api/events/warno-banner','#warno-banner-area')" style="display:inline;">
+                <form onclick="event.stopPropagation();" hx-post="/api/events/{event.id}/rsvp" hx-swap="none" hx-on::after-request="htmx.ajax('GET','/api/events/warno-banner','#warno-banner-area')" style="display:inline;">
                     <input type="hidden" name="status" value="declined">
                     <button type="submit" onclick="event.stopPropagation();" style="padding:6px 16px;border-radius:4px;font-weight:600;font-size:13px;cursor:pointer;border:2px solid #666;background:transparent;color:#888;{declined_cls}">
                         ✗ Decline
@@ -3144,7 +3144,7 @@ async def warno_banner(request: Request):
             </div>"""
 
     return HTMLResponse(f"""
-    <a href="/events/{event.id}" style="text-decoration:none;color:inherit;display:block;">
+    <div onclick="location.href='/events/{event.id}'" style="text-decoration:none;color:inherit;display:block;">
     <div style="background:linear-gradient(135deg, rgba(15,52,96,0.9), rgba(26,26,46,0.95));border:2px solid {stage_color};border-radius:10px;padding:20px 24px;margin-bottom:24px;position:relative;overflow:hidden;cursor:pointer;transition:border-color 0.2s;" onmouseover="this.style.borderColor='#fff'" onmouseout="this.style.borderColor='{stage_color}'">
         <div style="position:absolute;top:0;left:0;right:0;height:3px;background:{stage_color};"></div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
@@ -3182,7 +3182,7 @@ async def warno_banner(request: Request):
             </div>
         </div>
     </div>
-    </a>
+    </div>
     """)
 
 
