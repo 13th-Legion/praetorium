@@ -117,6 +117,19 @@ def no_network(daemon, monkeypatch):
     monkeypatch.setattr(daemon.requests, "get", _boom)
     monkeypatch.setattr(daemon.requests, "post", _boom)
 
+    # Same guarantee for the portal DB. When psycopg2 is installed, the
+    # daemon's lazy `import psycopg2` succeeds and connect() would block on a
+    # real TCP handshake (the suite then hangs). Fail fast instead, exactly
+    # like an unreachable DB, which every caller already degrades from.
+    try:
+        import psycopg2
+    except ImportError:
+        return
+
+    def _no_db(*a, **kw):
+        raise psycopg2.OperationalError("tests never connect to the portal DB")
+    monkeypatch.setattr(psycopg2, "connect", _no_db)
+
 
 @pytest.fixture(autouse=True)
 def no_sleep(daemon, monkeypatch):

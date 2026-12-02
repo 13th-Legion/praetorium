@@ -302,6 +302,57 @@ Q_MAP = {
     "25": "About Themselves",
 }
 
+# ─── Age policy (Cav, 2026-12-02) ────────────────────────────────────────────
+# 13th Legion applicants must be between 18 and 65. The daemon only FLAGS an
+# out-of-range applicant at the top of their Deck card and never rejects: S1
+# decides, and exceptions (e.g. an outstanding referral) stay possible.
+AGE_MIN, AGE_MAX = 18, 65
+
+
+def _parse_dob(raw):
+    """Parse a Forms date answer (ISO 'YYYY-MM-DD', plus US fallbacks). None if unreadable."""
+    s = (raw or "").strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m-%d-%Y"):
+        try:
+            return datetime.strptime(s[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def age_on(dob, today):
+    """Whole years from dob to today."""
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
+def age_flag(answers, today=None):
+    """Markdown warning for the top of the Deck card, or None when 18-65 inclusive.
+
+    Flags, never rejects. An unreadable or missing DOB is flagged too, so S1
+    verifies age by hand instead of assuming it passed.
+    """
+    today = today or datetime.now().date()
+    raw = parse_answer(answers, "7")
+    dob = _parse_dob(raw)
+    if dob is None:
+        what = f"could not read date of birth ({raw!r})" if raw else "no date of birth provided"
+        return (f"⚠️ **AGE CHECK:** {what}. Verify the applicant is "
+                f"{AGE_MIN}-{AGE_MAX} before approving.")
+    age = age_on(dob, today)
+    if AGE_MIN <= age <= AGE_MAX:
+        return None
+    side = "under" if age < AGE_MIN else "over"
+    line = (f"⚠️ **AGE CHECK:** applicant is {age}, {side} the {AGE_MIN}-{AGE_MAX} "
+            f"policy. S1 decides; exceptions are allowed.")
+    ref = parse_answer(answers, "23")
+    if ref:
+        rel = parse_answer(answers, "24")
+        line += f" Referral listed: {ref}" + (f" ({rel})" if rel else "") + "."
+    return line
+
+
 # Geographic zone assignment: 6 equal 60° bearing slices from center point
 # Center: I-30 & N Great Southwest Pkwy (32.7512, -97.0457)
 import math as _math
@@ -927,6 +978,12 @@ def create_deck_card(submission):
         val = parse_answer(answers, q_id)
         if val:
             desc_lines.append(f"**{label}:** {val}")
+
+    # Age policy flag goes first so S1 sees it without scrolling (flag only).
+    flag = age_flag(answers)
+    if flag:
+        desc_lines[:0] = [flag, ""]
+        log.info(f"Age flag on application from {name}: {flag}")
 
     # Proton Mail field (S1 fills this in when recruit provides it)
     desc_lines.append("")
