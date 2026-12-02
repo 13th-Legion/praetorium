@@ -11,6 +11,7 @@ from app.auth import require_auth, get_current_user
 from app.database import get_db
 from app.models.document import Document
 from app.models.member import Member
+from app.models.notifications import Notification
 from app.models.recruiting import DocumentSignature
 
 router = APIRouter(prefix="/api/s1/documents", tags=["s1-documents"])
@@ -24,6 +25,47 @@ _SIGNED_ATTR = {
     "nda": "nda_signed_at",
     "general_waiver": "waiver_signed_at",
 }
+
+# Who must (re-)sign a revised signable: everyone currently serving, i.e.
+# patched members AND onboarded recruits, the same population as
+# roster_list's default view. Separated / inactive / blacklisted rows keep
+# their historical signed_at untouched and get no bell.
+_SIGNER_STATUSES = ("active", "recruit")
+
+
+async def _require_resign(db: AsyncSession, doc: Document) -> int:
+    """After a version bump: clear current members' denormal signed_at for
+    `doc` and bell-notify them that the new version needs signing.
+
+    The caller commits, so the bump, the clear and the notifications land
+    atomically. Returns how many members were notified (0 for a doc with no
+    member sign flow, or one that is inactive/archived).
+    """
+    signed_attr = _SIGNED_ATTR.get(doc.slug)
+    if not signed_attr:
+        return 0  # no member-facing sign flow for this slug
+    ip_attr = signed_attr.replace("_signed_at", "_ip_address")
+    await db.execute(
+        update(Member)
+        .where(Member.status.in_(_SIGNER_STATUSES))
+        .values({getattr(Member, signed_attr): None, getattr(Member, ip_attr): None})
+    )
+    if not doc.active or doc.archived:
+        return 0
+    member_ids = (await db.execute(
+        select(Member.id).where(Member.status.in_(_SIGNER_STATUSES))
+    )).scalars().all()
+    title = f"📝 Re-sign required: {doc.title}"[:256]
+    body = (f"{doc.title} was updated (version {doc.version}). "
+            "Please review and sign the new version.")
+    source_id = f"document:{doc.id}:v{doc.version}"
+    for mid in member_ids:
+        db.add(Notification(
+            member_id=mid, category="document", title=title, body=body,
+            link=f"/api/s1/documents/sign/{doc.slug}", icon="📝",
+            source_id=source_id,
+        ))
+    return len(member_ids)
 
 
 async def _ensure_documents(db: AsyncSession) -> None:
@@ -137,17 +179,10 @@ async def document_edit(request: Request, doc_id: int, db: AsyncSession = Depend
     doc.version += 1  # editing requires re-sign
     doc.updated_by = user.get("username")
 
-    # Clear the member-facing denormal signed_at (and ip) columns so every
-    # member's profile + task list shows this doc as needing re-sign, not just
-    # the S1 status page (which already compares against the bumped version).
-    signed_attr = _SIGNED_ATTR.get(doc.slug)
-    if signed_attr:
-        ip_attr = signed_attr.replace("_signed_at", "_ip_address")
-        await db.execute(
-            update(Member).values(
-                {getattr(Member, signed_attr): None, getattr(Member, ip_attr): None}
-            )
-        )
+    # Clear current members' denormal signed_at (and ip) so their profile +
+    # task list show this doc as needing re-sign (the S1 status page already
+    # compares against the bumped version), and ring their bell about it.
+    await _require_resign(db, doc)
 
     await db.commit()
     return RedirectResponse("/api/s1/documents/status", status_code=303)
