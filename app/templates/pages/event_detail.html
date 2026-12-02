@@ -939,7 +939,7 @@ function insertTradocAgenda() {
             <p style="font-size:12px;color:#aaa;margin:0 0 12px;">
                 <strong>Cancel</strong> keeps the record (marked CANCELLED, RSVPs locked) — use for real events that won't happen.
                 <strong>Delete</strong> permanently removes the event and its RSVPs — use for mistakes/test events.
-                Both notify affected members + command/S3, post to the Announcements room, and update the Nextcloud calendar.
+                Both notify affected members + the event's invited groups, post to the Announcements room, and update the Nextcloud calendar.
             </p>
 
             {% if event.series_id %}
@@ -971,7 +971,7 @@ function insertTradocAgenda() {
             var scope = scopeEl ? scopeEl.value : 'this';
             var scopeLabel = scopeEl ? scopeEl.options[scopeEl.selectedIndex].text : 'this event';
             var verb = kind === 'delete' ? 'permanently DELETE' : 'CANCEL';
-            if (!confirm('Are you sure you want to ' + verb + ' — ' + (scopeEl ? scopeLabel : 'this event') + '?\n\nAffected members and command/S3 will be notified.')) return;
+            if (!confirm('Are you sure you want to ' + verb + ' — ' + (scopeEl ? scopeLabel : 'this event') + '?\n\nAffected members and the event\'s invited groups will be notified.')) return;
             var res = document.getElementById('danger-result');
             res.innerHTML = '<span style="color:#aaa;font-size:12px;">Working…</span>';
             var fd = new FormData();

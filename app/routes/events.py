@@ -2445,15 +2445,19 @@ async def _post_talk(room: str, message: str) -> None:
         pass
 
 
-async def _notify_affected(db, targets, *, action: str):
+async def _notify_affected(db, targets, *, action: str) -> str:
     """Fan out notifications for a cancel/delete.
 
     - Notifies every member with a non-declined RSVP on any target event.
-    - Notifies command + s3 roles (the desk that owns the change) regardless.
+    - Notifies command plus the event's own invite groups (the desk that owns
+      the event, e.g. S6 for a shop meeting) — not a hardcoded S3.
     - Drops a message into the Announcements Talk room.
+    Idempotent per event+action: a repeat submit does not stack duplicates.
+    Returns a human-readable label for who was notified.
     action is 'cancelled' or 'deleted'.
     """
-    from app.routes.notifications import create_notification, create_notification_for_roles
+    from app.models.notifications import Notification
+    from app.routes.notifications import create_notification
 
     anchor = targets[0]
     n = len(targets)
@@ -2464,6 +2468,13 @@ async def _notify_affected(db, targets, *, action: str):
     title = f"{icon} Event {verb}: {anchor.title}"
     body = f"{when}{occ} — this event has been {action}."
     link = f"/events/{anchor.id}" if action == "cancelled" else "/events"
+    source_id = f"event:{anchor.id}:{action}"
+
+    # Idempotency: skip anyone already notified for this exact event+action, so
+    # a double- or triple-submitted cancel/delete cannot stack duplicates.
+    already = {r[0] for r in (await db.execute(
+        select(Notification.member_id).where(Notification.source_id == source_id)
+    )).all()}
 
     target_ids = [t.id for t in targets]
     rsvp_rows = (await db.execute(
@@ -2472,15 +2483,27 @@ async def _notify_affected(db, targets, *, action: str):
             EventRSVP.status != "declined",
         ).distinct()
     )).all()
-    affected_ids = {r[0] for r in rsvp_rows}
-    for mid in affected_ids:
-        await create_notification(db, mid, "event", title, body=body, link=link, icon=icon)
+    recipient_ids = {r[0] for r in rsvp_rows}
 
-    await create_notification_for_roles(
-        db, ["command", "s3"], "event", title, body=body, link=link, icon=icon,
-        exclude_ids=affected_ids,
-    )
+    # Command owns calendar changes; the event's invite groups own the event
+    # itself (S6 for a shop meeting). Resolve both in one pass.
+    keys = ["command"]
+    if anchor.invite_groups:
+        keys += [g.strip() for g in anchor.invite_groups.split(",") if g.strip()]
+    recipient_ids |= await _resolve_invite_groups(db, keys)
+
+    for mid in (recipient_ids - already):
+        await create_notification(db, mid, "event", title, body=body, link=link, icon=icon, source_id=source_id)
     await db.commit()
+
+    # Human label for the confirm banner.
+    labels = ["Command"]
+    if anchor.invite_groups:
+        groups = await _build_recipient_groups(db)
+        for k in keys[1:]:
+            cfg = groups.get(k)
+            labels.append(cfg.get("label", k) if cfg else k)
+    audience_label = " + ".join(labels)
 
     talk_msg = (
         f"{icon} **Event {verb}** — {anchor.title}\n"
@@ -2491,6 +2514,7 @@ async def _notify_affected(db, targets, *, action: str):
            "This event was removed from the calendar.")
     )
     await _post_talk(WARNO_TALK_ROOM(), talk_msg)
+    return audience_label
 
 
 @router.post("/api/events/{event_id}/cancel", response_class=HTMLResponse)
@@ -2499,8 +2523,9 @@ async def cancel_event(request: Request, event_id: int):
     """Cancel an event (PP-224). For series, supports this / future / entire.
 
     Cancelling sets status='cancelled' and disables RSVP. Does not hard-delete
-    (preserves attendance history / audit). Notifies affected RSVPs + command/S3,
-    posts to Talk, and removes the entry from the NC calendar for synced events.
+    (preserves attendance history / audit). Notifies affected RSVPs + command +
+    the event's invite groups, posts to Talk, and removes the NC calendar entry
+    for synced events.
     """
     form = await request.form()
     scope = (form.get("series_scope") or "this").strip()
@@ -2521,7 +2546,7 @@ async def cancel_event(request: Request, event_id: int):
             ev.updated_at = datetime.utcnow()
         await db.commit()
         n = len(targets)
-        await _notify_affected(db, targets, action="cancelled")
+        audience_label = await _notify_affected(db, targets, action="cancelled")
 
     for uid in caldav_uids:
         await _delete_caldav_event(uid)
@@ -2529,7 +2554,7 @@ async def cancel_event(request: Request, event_id: int):
     label = f"{n} occurrences cancelled" if n > 1 else "Event cancelled"
     return HTMLResponse(
         '<div style="padding:12px;background:#b71c1c;color:#fff;border-radius:6px;">'
-        f'✅ {label}. Affected members and command/S3 have been notified.</div>'
+        f'✅ {label}. Affected members and {audience_label} have been notified.</div>'
         '<script>setTimeout(()=>window.location.href="/events",1200)</script>'
     )
 
@@ -2558,7 +2583,7 @@ async def delete_event(request: Request, event_id: int):
         targets = _resolve_series_targets(siblings, event, scope)
         caldav_uids = [t.caldav_uid for t in targets if t.caldav_uid]
         n = len(targets)
-        await _notify_affected(db, targets, action="deleted")
+        audience_label = await _notify_affected(db, targets, action="deleted")
         for ev in targets:
             await db.delete(ev)
         await db.commit()
@@ -2569,7 +2594,7 @@ async def delete_event(request: Request, event_id: int):
     label = f"{n} occurrences deleted" if n > 1 else "Event deleted"
     return HTMLResponse(
         '<div style="padding:12px;background:#b71c1c;color:#fff;border-radius:6px;">'
-        f'✅ {label}. Affected members and command/S3 have been notified.</div>'
+        f'✅ {label}. Affected members and {audience_label} have been notified.</div>'
         '<script>setTimeout(()=>window.location.href="/events",1200)</script>'
     )
 
