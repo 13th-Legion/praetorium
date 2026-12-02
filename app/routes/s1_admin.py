@@ -313,8 +313,16 @@ async def sign_document_page(request: Request, doc_type: str, db: AsyncSession =
     if doc_type not in ("nda", "general_waiver", "code_of_conduct", "bylaws", "activity_policy"):
         raise HTTPException(status_code=400, detail="Invalid document type")
 
-    # Get the document content
-    if doc_type == "nda":
+    # Prefer the edited DB document (S1 signables editor), falling back to the
+    # legacy hardcoded text only when no row exists yet.
+    from app.models.document import Document as _Doc
+    doc_row = (await db.execute(
+        select(_Doc).where(_Doc.slug == doc_type, _Doc.archived == False)
+    )).scalar_one_or_none()
+    if doc_row is not None and doc_row.content_html:
+        doc_title = doc_row.title
+        doc_content = doc_row.content_html
+    elif doc_type == "nda":
         doc_content = NDA_TEXT
         doc_title = "Non-Disclosure Agreement"
     elif doc_type == "general_waiver":

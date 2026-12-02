@@ -4,7 +4,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import require_auth, get_current_user
@@ -136,6 +136,19 @@ async def document_edit(request: Request, doc_id: int, db: AsyncSession = Depend
     doc.content_html = content
     doc.version += 1  # editing requires re-sign
     doc.updated_by = user.get("username")
+
+    # Clear the member-facing denormal signed_at (and ip) columns so every
+    # member's profile + task list shows this doc as needing re-sign, not just
+    # the S1 status page (which already compares against the bumped version).
+    signed_attr = _SIGNED_ATTR.get(doc.slug)
+    if signed_attr:
+        ip_attr = signed_attr.replace("_signed_at", "_ip_address")
+        await db.execute(
+            update(Member).values(
+                {getattr(Member, signed_attr): None, getattr(Member, ip_attr): None}
+            )
+        )
+
     await db.commit()
     return RedirectResponse("/api/s1/documents/status", status_code=303)
 
