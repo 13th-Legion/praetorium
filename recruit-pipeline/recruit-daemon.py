@@ -291,12 +291,14 @@ Q_MAP = {
     "8": "Address",
     "29": "County",
     "10": "Phone",
+    "80": "Emergency Contact Name",
+    "81": "Emergency Contact Phone Number",
     "31": "Prior Service",
     "14": "Military Job",
     "16": "Medical Conditions",
     "17": "Felony/DV",
     "18": "Background Check Consent",
-    "22": "How Heard",
+    "82": "How Heard",
     "23": "Referrer Name",
     "24": "Referrer Relationship",
     "25": "About Themselves",
@@ -993,14 +995,16 @@ def create_deck_card(submission):
     # Add suggested team based on geographic zone (bearing from center point)
     suggested_team = DEFAULT_TEAM
     geo_note = f"county: {county}"
-    raw_addr = parse_answer(answers, 6)  # Address field id
-    addr_for_geo = raw_addr or city or ""
+    # Address is q8; q6 is "Biological sex". Geocode the full line, then
+    # fall back to city/state/zip so a partial address still lands in a zone.
+    raw_addr = parse_answer(answers, "8")
+    _, city, state, zip_code = _parse_address_fields(raw_addr)
     glat, glon = None, None
-    if addr_for_geo:
-        glat, glon = geocode_address(addr_for_geo)
-    # Fallback: try city + zip if full address didn't resolve
-    if glat is None and city:
-        glat, glon = geocode_address(f"{city}, TX")
+    if raw_addr:
+        glat, glon = geocode_address(raw_addr)
+    if glat is None and (city or zip_code):
+        tail = " ".join(p for p in (state, zip_code) if p)
+        glat, glon = geocode_address(", ".join(p for p in (city, tail) if p))
     if glat is not None:
         suggested_team, bearing = geo_assign_team(glat, glon)
         geo_note = f"bearing: {bearing:.1f}°"
