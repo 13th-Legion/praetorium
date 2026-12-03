@@ -2,7 +2,7 @@
 
 ## 1. The Service Rifle
 
-The Service rifle is the **AR-15** — a lightweight, 5.56-mm, magazine-fed, gas-operated, air-cooled, shoulder-fired weapon. Maximum effective range: 550 m (point targets, rifle configuration), 500 m (carbine configuration).
+The Service rifle is the **AR-15** — a lightweight, 5.56-mm, magazine-fed, gas-operated, air-cooled, shoulder-fired weapon. The most common configuration is a **16-in barrel** with a **mid-length gas system**. Maximum effective range: approximately 500 m (point targets); effective range varies with barrel length and ammunition.
 
 **Main components:**
 - **Upper receiver and barrel assembly** — houses the ejection port, ejection port cover, bolt-carrier assembly, charging handle, and the accessory rail (MIL-STD-1913).
