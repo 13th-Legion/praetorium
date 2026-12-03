@@ -2,7 +2,7 @@
 
 ## 1. The Service Rifle
 
-The Service rifle is the **M16A4 rifle** or **M4 carbine** — a lightweight, 5.56-mm, magazine-fed, gas-operated, air-cooled, shoulder-fired weapon. Maximum effective range: M16A4 550 m (point targets), M4 carbine 500 m.
+The Service rifle is the **AR-15** — a lightweight, 5.56-mm, magazine-fed, gas-operated, air-cooled, shoulder-fired weapon. Maximum effective range: 550 m (point targets, rifle configuration), 500 m (carbine configuration).
 
 **Main components:**
 - **Upper receiver and barrel assembly** — houses the ejection port, ejection port cover, bolt-carrier assembly, charging handle, and the accessory rail (MIL-STD-1913).
@@ -69,7 +69,7 @@ Observe the ejection port to identify the stoppage, then clear it.
 
 - **Bolt forward / port cover closed** (no shot fired): **Tap** the bottom of the magazine, **Rack** the charging handle to the rear and release, **Bang** — sight in and fire.
 - **Bolt locked to the rear** (dry): conduct a speed reload.
-- **Visible obstruction** (failure to eject / double feed): lock the charging handle to the rear, rotate the port down and shake the weapon free; if needed, remove the magazine and strike the butt on the ground (M4 stock fully collapsed); reload and fire.
+- **Visible obstruction** (failure to eject / double feed): lock the charging handle to the rear, rotate the port down and shake the weapon free; if needed, remove the magazine and strike the butt on the ground (AR-15 stock fully collapsed); reload and fire.
 - **Brass stuck above the bolt:** place on SAFE, remove the magazine, pull the charging handle to the rear and hold, push the bolt face back with a sturdy object, rotate the muzzle down and observe the brass clear; reload and fire.
 - **Audible pop, reduced recoil, or black smoke** (squib): place in Condition 4, pivot the upper receiver, remove the bolt-carrier group, inspect the bore from the chamber end, and push the obstruction out with a cleaning rod from the least-blocked end; reassemble, reload, fire.
 
