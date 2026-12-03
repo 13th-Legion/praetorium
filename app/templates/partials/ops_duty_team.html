@@ -46,7 +46,7 @@
                  maxlength="32"
                  style="width:120px;padding:6px;background:#111;border:1px solid #333;color:#ccc;border-radius:4px;font-size:13px;">
         </div>
-        <button onclick="this.disabled=true;this.form.submit();" type="submit" class="ops-btn ops-btn-primary">Add team</button>
+        <button onclick="var f=this.form; var t=f.querySelector('[name=team_name]'); var d=f.querySelector('[name=duty_label]'); if(!t.value){alert('Please pick a team first.'); t.focus(); return false;} if(!d.value.trim()){alert('Please enter a duty label (e.g. KP).'); d.focus(); return false;} this.disabled=true; f.submit(); return false;" type="submit" class="ops-btn ops-btn-primary">Add team</button>
       </form>
 
       <form method="POST" action="/events/{{ event.id }}/ops/duty/assign" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
