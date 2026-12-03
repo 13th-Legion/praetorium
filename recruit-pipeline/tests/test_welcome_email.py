@@ -268,3 +268,35 @@ def test_notify_team_leader_room_create_failure(daemon, monkeypatch):
 
     monkeypatch.setattr(daemon, "nc_request", lambda *a, **k: _Resp())
     assert daemon.notify_team_leader_new_member("Bravo", "Jane Doe", "jane.doe") is False
+
+
+def test_welcome_email_no_team_does_not_say_none_team(daemon, monkeypatch):
+    """Regression: team=None (geocode failed) must not render 'None Team'."""
+    captured = {}
+
+    class _S:
+        def __init__(self, *a, **k):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def starttls(self):
+            pass
+        def login(self, *a, **k):
+            pass
+        def send_message(self, msg, *a, **k):
+            captured["msg"] = msg
+
+    monkeypatch.setattr(daemon.smtplib, "SMTP", lambda *a, **k: _S())
+    assert daemon.send_welcome_email("r@proton.me", "Jane Doe", "jane.doe", "pw", None) is True
+
+    # The parts are base64-encoded (the body carries non-ASCII), so decode them.
+    text = ""
+    for part in captured["msg"].walk():
+        if part.get_content_type() in ("text/plain", "text/html"):
+            payload = part.get_payload(decode=True)
+            if payload:
+                text += payload.decode(part.get_content_charset() or "utf-8", "replace")
+    assert "None Team" not in text
+    assert "finalized" in text

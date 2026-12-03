@@ -2643,27 +2643,40 @@ def send_welcome_email(recipient_email, name, nc_username, nc_password, team):
         tradoc_plain = f"  See the full checklist: {PORTAL_URL}/training/tradoc"
 
     # Team leader for the Assignment section (e.g. "SGT Bunker (Digger)").
-    team_leader = _load_team_leader(team)
-    if team_leader:
+    if not team:
+        # Geocoding failed at onboarding time, so the team is still unknown.
+        # Never render "None Team" in the welcome email.
         assignment_html = (
-            f"<p>You've been assigned to <strong>{team} Team</strong>. "
-            f"Your team leader is <strong>{team_leader}</strong> and he will "
-            f"reach out to you shortly.</p>"
+            "<p>Your team assignment is being finalized - your team leader "
+            "will reach out to you shortly with your squad and fireteam "
+            "placement.</p>"
         )
         assignment_plain = (
-            f"  You've been assigned to {team} Team. Your team leader is "
-            f"{team_leader} and he will reach out shortly."
+            "  Your team assignment is being finalized - your team leader "
+            "will reach out shortly."
         )
     else:
-        assignment_html = (
-            f"<p>You've been assigned to <strong>{team} Team</strong>. "
-            f"Your team leader will reach out to you shortly and check in with "
-            f"you in your team's Nextcloud Talk channel.</p>"
-        )
-        assignment_plain = (
-            f"  You've been assigned to {team} Team. Your team leader will reach "
-            f"out shortly and check in with you in your team's Nextcloud Talk channel."
-        )
+        team_leader = _load_team_leader(team)
+        if team_leader:
+            assignment_html = (
+                f"<p>You've been assigned to <strong>{team} Team</strong>. "
+                f"Your team leader is <strong>{team_leader}</strong> and he will "
+                f"reach out to you shortly.</p>"
+            )
+            assignment_plain = (
+                f"  You've been assigned to {team} Team. Your team leader is "
+                f"{team_leader} and he will reach out shortly."
+            )
+        else:
+            assignment_html = (
+                f"<p>You've been assigned to <strong>{team} Team</strong>. "
+                f"Your team leader will reach out to you shortly and check in with "
+                f"you in your team's Nextcloud Talk channel.</p>"
+            )
+            assignment_plain = (
+                f"  You've been assigned to {team} Team. Your team leader will reach "
+                f"out shortly and check in with you in your team's Nextcloud Talk channel."
+            )
 
     html = f"""<!DOCTYPE html>
 <html>
