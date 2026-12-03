@@ -1224,6 +1224,20 @@ V/R,
 
 # ─── PP-046: Pipeline Stage Transitions ─────────────────────────────────────
 
+
+def _has_proton_email(desc: str) -> bool:
+    """True when the card description carries a real (non-pending) Proton Mail address.
+
+    The pipeline must never advance a card into "Approved — Onboarding" without
+    one: the recruit daemon can't create the account and dead-letters the card
+    after 5 attempts (2026-12-03, Shane Morrell).
+    """
+    import re
+    m = re.search(r'\*\*📧 Proton Mail:\*\*\s*\*(.+?)\*', desc or "")
+    email = m.group(1).strip() if m else ""
+    return bool(email and "pending" not in email.lower())
+
+
 @router.post("/pipeline/{card_id}/advance")
 @require_auth
 async def advance_pipeline_stage(request: Request, card_id: int):
@@ -1259,6 +1273,14 @@ async def advance_pipeline_stage(request: Request, card_id: int):
             next_stack_id = STAGE_FLOW.get(current_stack_id)
             if not next_stack_id:
                 return HTMLResponse('<span style="color:#888;">Already at final stage</span>')
+
+            # Gate: never advance into Approved — Onboarding without a Proton
+            # Mail address, or the daemon dead-letters the card.
+            if next_stack_id == 15 and not _has_proton_email(card_desc):
+                return HTMLResponse(
+                    '<span style="color:#c62828;">❌ Cannot approve to onboarding — '
+                    'add the applicant\u2019s Proton Mail first.</span>'
+                )
 
             # Move the card — PUT requires title, description, owner
             move_resp = await client.put(
