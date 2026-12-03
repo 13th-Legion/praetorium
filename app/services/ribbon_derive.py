@@ -47,7 +47,14 @@ HAM_CERT_NAMES = ["HAM Technician", "HAM General", "HAM Extra"]
 # TRADOC item groups for supplemental quals (all required in group => qual)
 LANDNAV_ITEM_NAMES = {"Basic Land Navigation", "Intermediate Land Navigation"}
 COMMS_ITEM_NAMES = {"Radio Familiarity", "Net Etiquette", "Reports"}
-MEDICAL_ITEM_NAMES = {"Medical"}
+MEDICAL_ITEM_NAMES = {
+    "Automated External Defibrillator",
+    "Cardiopulmonary Resuscitation",
+    "Nasopharyngeal Airway Insertion",
+    "Recovery Position",
+    "S.M.A.R.C.H.E.",
+    "Stop the Bleed",
+}
 # TRADOC completion = all non-optional items in blocks 1-4 signed off.
 TRADOC_BLOCKS = {1, 2, 3, 4}
 

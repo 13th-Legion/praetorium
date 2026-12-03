@@ -233,3 +233,59 @@ class TestInstructorRibbonSplit:
         codes = {r["code"] for r in await rd.derive_ribbons(db_session, m)}
         assert "instructor_ftx" not in codes
         assert "instructor_online" not in codes
+
+
+class TestMedicalQualSplit:
+    """The Medical qualification ribbon derives from the SIX new Block 1
+    medical subjects (all required), NOT the archived umbrella "Medical" item.
+
+    Regression: before the 2026-12-03 medical split, MEDICAL_ITEM_NAMES was
+    {"Medical"}. After the split the umbrella item is archived and new sign-offs
+    land on the six subjects, so a member completing all six never got the
+    ribbon and the archived item was the only (stale) trigger.
+    """
+
+    MEDICAL_NAMES = [
+        "Automated External Defibrillator",
+        "Cardiopulmonary Resuscitation",
+        "Nasopharyngeal Airway Insertion",
+        "Recovery Position",
+        "S.M.A.R.C.H.E.",
+        "Stop the Bleed",
+    ]
+
+    @staticmethod
+    async def _add_item(db, name, *, archived=False, block=1):
+        from app.models.training import TradocItem
+        it = TradocItem(block=block, block_name="Theory & Medical", name=name, sort_order=0, archived=archived)
+        db.add(it)
+        await db.flush()
+        return it
+
+    @staticmethod
+    async def _sign_off(db, member, item):
+        from app.models.training import MemberTradoc
+        db.add(MemberTradoc(member_id=member.id, item_id=item.id, signed_off_by="test"))
+        await db.flush()
+
+    async def test_all_six_award_medical(self, db_session):
+        m = await make_member(db_session)
+        for nm in self.MEDICAL_NAMES:
+            await self._sign_off(db_session, m, await self._add_item(db_session, nm))
+        codes = {r["code"] for r in await rd.derive_ribbons(db_session, m)}
+        assert "qual_medical" in codes
+
+    async def test_subset_does_not_award(self, db_session):
+        m = await make_member(db_session)
+        items = [await self._add_item(db_session, nm) for nm in self.MEDICAL_NAMES]
+        for it in items[:5]:  # all six exist, but Stop the Bleed not signed off
+            await self._sign_off(db_session, m, it)
+        codes = {r["code"] for r in await rd.derive_ribbons(db_session, m)}
+        assert "qual_medical" not in codes
+
+    async def test_archived_umbrella_medical_does_not_award(self, db_session):
+        m = await make_member(db_session)
+        old = await self._add_item(db_session, "Medical", archived=True)
+        await self._sign_off(db_session, m, old)
+        codes = {r["code"] for r in await rd.derive_ribbons(db_session, m)}
+        assert "qual_medical" not in codes
