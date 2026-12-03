@@ -2445,7 +2445,7 @@ async def _post_talk(room: str, message: str) -> None:
         pass
 
 
-async def _notify_affected(db, targets, *, action: str) -> str:
+async def _notify_affected(db, targets, *, action: str, anchor=None) -> str:
     """Fan out notifications for a cancel/delete.
 
     - Notifies every member with a non-declined RSVP on any target event.
@@ -2459,7 +2459,10 @@ async def _notify_affected(db, targets, *, action: str) -> str:
     from app.models.notifications import Notification
     from app.routes.notifications import create_notification
 
-    anchor = targets[0]
+    # Display anchor: the occurrence the user acted on. Fallback is the earliest
+    # target. targets can come from an unordered siblings query, so never
+    # rely on targets[0] (it showed a random 2027 date on a real S6 cancel).
+    anchor = anchor or min(targets, key=lambda t: (t.date_start, t.id))
     n = len(targets)
     verb = "Cancelled" if action == "cancelled" else "Deleted"
     icon = "❌" if action == "cancelled" else "🗑️"
@@ -2468,7 +2471,9 @@ async def _notify_affected(db, targets, *, action: str) -> str:
     title = f"{icon} Event {verb}: {anchor.title}"
     body = f"{when}{occ} — this event has been {action}."
     link = f"/events/{anchor.id}" if action == "cancelled" else "/events"
-    source_id = f"event:{anchor.id}:{action}"
+    # Keyed on the target SET (lowest id + count), not the anchor, so a repeat
+    # submit of the same scope dedups no matter which occurrence was clicked.
+    source_id = f"event:{min(t.id for t in targets)}:{action}:{n}"
 
     # Idempotency: skip anyone already notified for this exact event+action, so
     # a double- or triple-submitted cancel/delete cannot stack duplicates.
@@ -2488,8 +2493,10 @@ async def _notify_affected(db, targets, *, action: str) -> str:
     # Command owns calendar changes; the event's invite groups own the event
     # itself (S6 for a shop meeting). Resolve both in one pass.
     keys = ["command"]
-    if anchor.invite_groups:
-        keys += [g.strip() for g in anchor.invite_groups.split(",") if g.strip()]
+    for g in (anchor.invite_groups or "").split(","):
+        g = g.strip()
+        if g and g not in keys:  # 's6,command' must not repeat Command
+            keys.append(g)
     recipient_ids |= await _resolve_invite_groups(db, keys)
 
     for mid in (recipient_ids - already):
@@ -2546,7 +2553,7 @@ async def cancel_event(request: Request, event_id: int):
             ev.updated_at = datetime.utcnow()
         await db.commit()
         n = len(targets)
-        audience_label = await _notify_affected(db, targets, action="cancelled")
+        audience_label = await _notify_affected(db, targets, action="cancelled", anchor=event)
 
     for uid in caldav_uids:
         await _delete_caldav_event(uid)
@@ -2565,8 +2572,8 @@ async def delete_event(request: Request, event_id: int):
     """Hard-delete an event (PP-224). For series, supports this / future / entire.
 
     Removes the event(s) and all attached RSVPs/documents/etc via ORM cascade,
-    removes the NC calendar entry for synced events, and notifies command/S3 plus
-    anyone who had RSVP'd. Use for mistakes/test events; prefer cancel for real
+    removes the NC calendar entry for synced events, and notifies command plus
+    the event's invite groups and anyone who had RSVP'd. Use for mistakes/test events; prefer cancel for real
     events you want to keep an audit trail for.
     """
     form = await request.form()
@@ -2583,7 +2590,7 @@ async def delete_event(request: Request, event_id: int):
         targets = _resolve_series_targets(siblings, event, scope)
         caldav_uids = [t.caldav_uid for t in targets if t.caldav_uid]
         n = len(targets)
-        audience_label = await _notify_affected(db, targets, action="deleted")
+        audience_label = await _notify_affected(db, targets, action="deleted", anchor=event)
         for ev in targets:
             await db.delete(ev)
         await db.commit()
