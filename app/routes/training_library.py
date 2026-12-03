@@ -52,7 +52,7 @@ def _can_manage_tradoc(user) -> bool:
 
 # ── Battle Library storage config ────────────────────────────────────────────
 LIBRARY_DIR = Path("/app/data/library")
-MAX_LIBRARY_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+MAX_LIBRARY_FILE_SIZE = 100 * 1024 * 1024  # 100MB (nginx client_max_body_size is 100M)
 MANAGE_ROLES = ("command", "s1_lead", "s3", "admin")
 
 # Category code → display metadata for the Battle Library page
@@ -458,7 +458,7 @@ async def battle_library_upload(request: Request):
 
     data = await upload.read()
     if len(data) > MAX_LIBRARY_FILE_SIZE:
-        raise HTTPException(status_code=400, detail="File exceeds 50MB limit")
+        raise HTTPException(status_code=400, detail=f"File exceeds {MAX_LIBRARY_FILE_SIZE // (1024 * 1024)}MB limit")
 
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}.pdf"
@@ -525,7 +525,7 @@ async def battle_library_edit(request: Request, doc_id: int):
                 raise HTTPException(status_code=400, detail="Only PDF files are allowed")
             data = await upload.read()
             if len(data) > MAX_LIBRARY_FILE_SIZE:
-                raise HTTPException(status_code=400, detail="File exceeds 50MB limit")
+                raise HTTPException(status_code=400, detail=f"File exceeds {MAX_LIBRARY_FILE_SIZE // (1024 * 1024)}MB limit")
             old_path = Path(doc.stored_path)
             LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
             stored_name = f"{uuid.uuid4().hex}.pdf"
