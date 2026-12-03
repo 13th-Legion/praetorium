@@ -614,7 +614,7 @@ async def assign_duty(
     duty_label: str = Form(...),
     override_immunes: str = Form(""),
 ):
-    """Add one checked-in member to the event duty team. Immunes need override."""
+    """Add one attending member to the event duty team. Immunes need override."""
     user = get_current_user(request)
     username = user.get("username", "unknown")
     label = _normalize_duty_label(duty_label)
@@ -627,8 +627,8 @@ async def assign_duty(
             )
         )
         rsvp = rsvp_result.scalar_one_or_none()
-        if not rsvp or not rsvp.checked_in:
-            raise HTTPException(status_code=400, detail="Member is not checked in")
+        if not rsvp or rsvp.status != "attending":
+            raise HTTPException(status_code=400, detail="Member is not attending")
         if rsvp.immunes and not _form_flag(override_immunes):
             raise HTTPException(
                 status_code=409,
@@ -673,7 +673,7 @@ async def assign_duty_from_team(
     team_name: str = Form(...),
     duty_label: str = Form(...),
 ):
-    """Put every checked-in member of a geographic/HQ team on extra duty.
+    """Put every attending member of a geographic/HQ team on extra duty.
 
     Immunes are skipped. Permanent Member.team is not written.
     """
@@ -699,7 +699,7 @@ async def assign_duty_from_team(
             .join(EventRSVP, EventRSVP.member_id == Member.id)
             .where(and_(
                 EventRSVP.event_id == event_id,
-                EventRSVP.checked_in == True,
+                EventRSVP.status == "attending",
                 Member.team == team_name,
                 Member.status.in_(("active", "recruit")),
             ))

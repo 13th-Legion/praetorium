@@ -54,9 +54,9 @@
         <div>
           <label style="display:block;font-size:11px;color:#666;margin-bottom:3px;">Ad-hoc member</label>
           <select name="member_id" required style="padding:6px;background:#111;border:1px solid #333;color:#ccc;border-radius:4px;font-size:13px;">
-            <option value="">— Checked-in member —</option>
+            <option value="">— Attending member —</option>
             {% for row in roster %}
-            {% if row.row_type == 'member' and row.rsvp.checked_in and not row.duty %}
+            {% if row.row_type == 'member' and row.rsvp.status == 'attending' and not row.duty %}
             <option value="{{ row.member.id }}" data-immunes="{{ 1 if row.immunes else 0 }}">
               {{ row.member.last_name }}, {{ row.member.first_name }}{% if row.immunes %} (immunes){% endif %}
             </option>
