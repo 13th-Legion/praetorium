@@ -407,87 +407,83 @@ async def member_map(request: Request, db: AsyncSession = Depends(get_db)):
     })
 
 
-@router.get("/map/squads")
-@require_auth
-async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
-    """Proposed squad/fireteam reorganization map — Command/Admin/S1/Leader only."""
+# Platoon → squad (team) grouping for the platoon-level squad map. Two platoons
+# to start (Cav, 2026-12-04). This is a code-level mapping for the map view; it
+# moves to a DB field when platoons are formalized at the squad rollout.
+PLATOON_DEFS = [
+    ("1st Platoon", ["Aquila", "Bravo", "Charlie"]),
+    ("2nd Platoon", ["Delta", "Echo", "Foxtrot"]),
+]
+
+_FIRETEAM_PALETTE = [
+    "#e53935", "#8e24aa", "#3949ab", "#00897b", "#f9a825", "#6d4c41",
+    "#43a047", "#00acc1", "#d81b60", "#7cb342", "#fb8c00", "#5e35b1",
+]
+
+
+def _haversine_km(m1: Member, m2: Member) -> float:
     import math as _math
-    from collections import defaultdict
+    R = 6371000.0
+    p1, p2 = _math.radians(m1.latitude), _math.radians(m2.latitude)
+    dp = _math.radians(m2.latitude - m1.latitude)
+    dl = _math.radians(m2.longitude - m1.longitude)
+    h = _math.sin(dp / 2) ** 2 + _math.cos(p1) * _math.cos(p2) * _math.sin(dl / 2) ** 2
+    return 2 * R * _math.asin(_math.sqrt(h))
 
-    user = get_current_user(request)
-    roles = set(user.get("roles", []))
-    if not (roles & {"command", "admin", "s1", "leader"}):
-        raise HTTPException(status_code=403, detail="Map access restricted to leadership")
 
-    result = await db.execute(
-        select(Member).where(
-            Member.latitude.isnot(None),
-            Member.status.in_(["active", "recruit"]),
-        )
-    )
-    members = result.scalars().all()
+def _cluster_fireteams(members, max_size: int = 4):
+    """Greedy agglomerative + 2-opt clustering into ≤max_size fireteams."""
+    groups = [[m] for m in members]
 
-    def _hav(m1, m2):
-        R = 6371000.0
-        p1, p2 = _math.radians(m1.latitude), _math.radians(m2.latitude)
-        dp = _math.radians(m2.latitude - m1.latitude)
-        dl = _math.radians(m2.longitude - m1.longitude)
-        h = _math.sin(dp / 2) ** 2 + _math.cos(p1) * _math.cos(p2) * _math.sin(dl / 2) ** 2
-        return 2 * R * _math.asin(_math.sqrt(h))
+    def _spread(g):
+        if len(g) < 2:
+            return 0.0
+        return max(_haversine_km(a, b) for a in g for b in g if a is not b)
 
-    def _cluster(ms, max_size=4):
-        groups = [[m] for m in ms]
+    # Greedy agglomerative pass.
+    while True:
+        best = None
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                if len(groups[i]) + len(groups[j]) > max_size:
+                    continue
+                d = min(_haversine_km(a, b) for a in groups[i] for b in groups[j])
+                if best is None or d < best[2]:
+                    best = (i, j, d)
+        if best is None:
+            break
+        i, j, _ = best
+        groups[i].extend(groups[j])
+        groups.pop(j)
 
-        def _spread(g):
-            if len(g) < 2:
-                return 0.0
-            return max(_hav(a, b) for a in g for b in g if a is not b)
-
-        # Greedy agglomerative pass.
-        while True:
-            best = None
-            for i in range(len(groups)):
-                for j in range(i + 1, len(groups)):
-                    if len(groups[i]) + len(groups[j]) > max_size:
-                        continue
-                    d = min(_hav(a, b) for a in groups[i] for b in groups[j])
-                    if best is None or d < best[2]:
-                        best = (i, j, d)
-            if best is None:
-                break
-            i, j, _ = best
-            groups[i].extend(groups[j])
-            groups.pop(j)
-
-        # 2-opt swap pass: swap members between groups to shrink total spread.
-        improved = True
-        while improved:
-            improved = False
-            for i in range(len(groups)):
-                for j in range(i + 1, len(groups)):
-                    gi, gj = groups[i], groups[j]
-                    for a in range(len(gi)):
-                        for b in range(len(gj)):
-                            cur = _spread(gi) + _spread(gj)
-                            gi2 = gi[:a] + gi[a + 1:] + [gj[b]]
-                            gj2 = gj[:b] + gj[b + 1:] + [gi[a]]
-                            if _spread(gi2) + _spread(gj2) < cur - 1e-9:
-                                gi[a], gj[b] = gj[b], gi[a]
-                                improved = True
-                                break
-                        if improved:
+    # 2-opt swap pass: swap members between groups to shrink total spread.
+    improved = True
+    while improved:
+        improved = False
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                gi, gj = groups[i], groups[j]
+                for a in range(len(gi)):
+                    for b in range(len(gj)):
+                        cur = _spread(gi) + _spread(gj)
+                        gi2 = gi[:a] + gi[a + 1:] + [gj[b]]
+                        gj2 = gj[:b] + gj[b + 1:] + [gi[a]]
+                        if _spread(gi2) + _spread(gj2) < cur - 1e-9:
+                            gi[a], gj[b] = gj[b], gi[a]
+                            improved = True
                             break
                     if improved:
                         break
                 if improved:
                     break
-        return groups
+            if improved:
+                break
+    return groups
 
-    by_team = defaultdict(list)
-    for m in members:
-        by_team[m.team or "None"].append(m)
 
-    from app.services import ranks as _ranks
+def _build_squads(members) -> dict:
+    """Cluster members into team→squad dicts with fireteams (shared by both map views)."""
+    from collections import defaultdict
     abbr = _ranks.abbr_map()
 
     def _disp(m):
@@ -497,10 +493,11 @@ async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
             base += f" ({m.callsign})"
         return base
 
-    palette = ["#e53935", "#8e24aa", "#3949ab", "#00897b", "#f9a825", "#6d4c41",
-               "#43a047", "#00acc1", "#d81b60", "#7cb342", "#fb8c00", "#5e35b1"]
+    by_team = defaultdict(list)
+    for m in members:
+        by_team[m.team or "None"].append(m)
 
-    squads = []
+    squads = {}
     color_idx = 0
     for team in sorted(by_team):
         ms = by_team[team]
@@ -515,7 +512,7 @@ async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
         for m in pinned:
             ft_map.setdefault(m.fireteam, []).append(m)
         next_num = (max(ft_map) + 1) if pinned else 1
-        for g in _cluster(unpinned):
+        for g in _cluster_fireteams(unpinned):
             ft_map[next_num] = g
             next_num += 1
 
@@ -526,16 +523,28 @@ async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
         }
         for num in sorted(ft_map):
             g = ft_map[num]
-            color = palette[color_idx % len(palette)]
+            color = _FIRETEAM_PALETTE[color_idx % len(_FIRETEAM_PALETTE)]
             color_idx += 1
             squad["fireteams"].append({
                 "name": f"{team}-{num}",
                 "color": color,
                 "members": [{"name": _disp(m), "lat": m.latitude, "lon": m.longitude} for m in g],
             })
-        squads.append(squad)
+        squads[team] = squad
+    return squads
 
+
+async def _squad_map_common(db: AsyncSession) -> dict:
+    """Shared data for the proposed + platoon squad maps."""
     from app.services import teams as _teams
+    result = await db.execute(
+        select(Member).where(
+            Member.latitude.isnot(None),
+            Member.status.in_(["active", "recruit"]),
+        )
+    )
+    members = list(result.scalars().all())
+    squads = _build_squads(members)
     _all = await _teams.all_teams()
     team_colors = {t.name: (t.color or "#666") for t in _all}
     team_colors["None"] = "#666"
@@ -543,12 +552,60 @@ async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
         [x for x in _all if x.geo_zone_index is not None],
         key=lambda x: x.geo_zone_index,
     )]
-
-    return templates.TemplateResponse("pages/squad_map.html", {
-        "request": request,
-        "user": user,
+    return {
         "squads": squads,
         "team_colors": team_colors,
         "geo_list": geo_list,
         "center": {"lat": 32.7512, "lon": -97.0457},
+    }
+
+
+@router.get("/map/proposed")
+@require_auth
+async def proposed_squad_map(request: Request, db: AsyncSession = Depends(get_db)):
+    """Proposed squad/fireteam reorganization map — Command/Admin/S1/Leader only."""
+    user = get_current_user(request)
+    roles = set(user.get("roles", []))
+    if not (roles & {"command", "admin", "s1", "leader"}):
+        raise HTTPException(status_code=403, detail="Map access restricted to leadership")
+
+    data = await _squad_map_common(db)
+    return templates.TemplateResponse("pages/squad_map.html", {
+        "request": request,
+        "user": user,
+        "squads": list(data["squads"].values()),
+        "team_colors": data["team_colors"],
+        "geo_list": data["geo_list"],
+        "center": data["center"],
+    })
+
+
+@router.get("/map/squads")
+@require_auth
+async def squad_map(request: Request, db: AsyncSession = Depends(get_db)):
+    """Platoon-level squad map (1st/2nd Platoon) — Command/Admin/S1/Leader only."""
+    user = get_current_user(request)
+    roles = set(user.get("roles", []))
+    if not (roles & {"command", "admin", "s1", "leader"}):
+        raise HTTPException(status_code=403, detail="Map access restricted to leadership")
+
+    data = await _squad_map_common(db)
+    squads = data["squads"]
+    platoons = []
+    for pname, team_names in PLATOON_DEFS:
+        platoons.append({
+            "name": pname,
+            "squads": [squads[t] for t in team_names if t in squads],
+        })
+    mapped = {t for _, names in PLATOON_DEFS for t in names}
+    extra_squads = [squads[t] for t in sorted(squads) if t not in mapped]
+
+    return templates.TemplateResponse("pages/platoon_map.html", {
+        "request": request,
+        "user": user,
+        "platoons": platoons,
+        "extra_squads": extra_squads,
+        "team_colors": data["team_colors"],
+        "geo_list": data["geo_list"],
+        "center": data["center"],
     })
