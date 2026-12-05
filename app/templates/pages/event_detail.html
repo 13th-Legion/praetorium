@@ -576,7 +576,7 @@ function insertTradocAgenda() {
             <div style="flex:1;min-width:140px;padding:10px;background:rgba(212,165,55,{% if event.warno_issued_at %}0.15{% else %}0.05{% endif %});border:1px solid rgba(212,165,55,{% if event.warno_issued_at %}0.4{% else %}0.15{% endif %});border-radius:6px;">
                 <div style="font-size:11px;color:#888;text-transform:uppercase;">WARNO</div>
                 {% if event.warno_issued_at %}
-                <div style="font-size:13px;color:#d4a537;font-weight:600;">✅ Issued {{ event.warno_issued_at.strftime('%d %b · %H%M') }}</div>
+                <div style="font-size:13px;color:#d4a537;font-weight:600;">✅ Issued {{ event.warno_issued_at.strftime('%d %b · %H%M') }}{% if event.warno_issued_by %} · by {{ event.warno_issued_by }}{% endif %}</div>
                 {% elif event.warno_scheduled_at %}
                 <div style="font-size:13px;color:#888;">📅 Scheduled {{ event.warno_scheduled_at.strftime('%d %b · %H%M') }}</div>
                 {% else %}
@@ -586,7 +586,7 @@ function insertTradocAgenda() {
             <div style="flex:1;min-width:140px;padding:10px;background:rgba(46,125,50,{% if event.opord_issued_at %}0.15{% else %}0.05{% endif %});border:1px solid rgba(46,125,50,{% if event.opord_issued_at %}0.4{% else %}0.15{% endif %});border-radius:6px;">
                 <div style="font-size:11px;color:#888;text-transform:uppercase;">OPORD</div>
                 {% if event.opord_issued_at %}
-                <div style="font-size:13px;color:#2e7d32;font-weight:600;">✅ Published {{ event.opord_issued_at.strftime('%d %b · %H%M') }}</div>
+                <div style="font-size:13px;color:#2e7d32;font-weight:600;">✅ Published {{ event.opord_issued_at.strftime('%d %b · %H%M') }}{% if event.opord_issued_by %} · by {{ event.opord_issued_by }}{% endif %}</div>
                 {% else %}
                 <div style="font-size:13px;color:#666;">Not yet</div>
                 {% endif %}
@@ -597,7 +597,7 @@ function insertTradocAgenda() {
                 <div style="font-size:13px;color:#ef6c00;font-weight:600;">
                     ✅ {{ fragos|length }} issued
                 </div>
-                <div style="font-size:11px;color:#888;">latest {{ fragos[0].issued_at.strftime('%d %b · %H%M') }}</div>
+                <div style="font-size:11px;color:#888;">latest {{ fragos[0].issued_at.strftime('%d %b · %H%M') }}{% if fragos[0].issued_by %} · by {{ fragos[0].issued_by }}{% endif %}</div>
                 {% elif event.fragord_issued_at %}
                 <div style="font-size:13px;color:#ef6c00;font-weight:600;">✅ Issued {{ event.fragord_issued_at.strftime('%d %b · %H%M') }}</div>
                 {% else %}

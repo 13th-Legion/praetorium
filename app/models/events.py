@@ -95,8 +95,10 @@ class Event(Base):
     # WARNO/OPORD/FRAGORD pipeline
     warno_scheduled_at: Mapped[Optional[datetime]] = mapped_column(DateTime)  # When WARNO auto-issues
     warno_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime)     # When WARNO actually issued
+    warno_issued_by: Mapped[Optional[str]] = mapped_column(String(64))        # NC username who issued WARNO (None = auto/system)
     opord_target_date: Mapped[Optional[datetime]] = mapped_column(DateTime)   # Expected OPORD date (for countdown)
     opord_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime)     # When OPORD published
+    opord_issued_by: Mapped[Optional[str]] = mapped_column(String(64))        # NC username who published OPORD
     fragord_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime)   # When FRAGORD published
 
     # Finalization (PP-074)

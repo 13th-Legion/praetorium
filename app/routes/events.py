@@ -269,7 +269,7 @@ async def _resolve_invite_groups(db, group_keys: list) -> set:
     return member_ids
 
 
-async def _activate_warno(db, event, *, already_claimed=False):
+async def _activate_warno(db, event, *, already_claimed=False, issued_by: str = "system"):
     """Activate WARNO for an event: enable RSVP, create pending RSVPs, cross-post to Talk, email active+recruit members.
 
     IDEMPOTENT: atomically claims the WARNO via a conditional UPDATE so concurrent
@@ -294,12 +294,13 @@ async def _activate_warno(db, event, *, already_claimed=False):
         claim = await db.execute(
             _sa_update(Event)
             .where(Event.id == event.id, Event.warno_issued_at.is_(None))
-            .values(warno_issued_at=now)
+            .values(warno_issued_at=now, warno_issued_by=issued_by)
         )
         if claim.rowcount == 0:
             _warno_log.info(f"WARNO '{event.title}' already issued — skipping duplicate activation.")
             return None
         event.warno_issued_at = now
+        event.warno_issued_by = issued_by
 
     # 1. Enable RSVP and create pending RSVPs for all active/recruit members
     event.rsvp_enabled = True
@@ -3233,7 +3234,9 @@ async def issue_warno(request: Request, event_id: int):
             return HTMLResponse("Event not found", status_code=404)
         # _activate_warno atomically claims warno_issued_at (idempotent guard) so
         # a manual push can't double-send with the scheduled-WARNO banner auto-issuer.
-        await _activate_warno(db, event)
+        user = get_current_user(request)
+        issuer = (user or {}).get("username") or "unknown"
+        await _activate_warno(db, event, issued_by=issuer)
         await db.commit()
 
     return HTMLResponse(
@@ -3286,6 +3289,8 @@ async def schedule_warno(request: Request, event_id: int):
 async def issue_opord(request: Request, event_id: int, background_tasks: BackgroundTasks):
     """Publish OPORD: set timestamp, email attending members, cross-post to Talk, portal notification."""
     now = datetime.utcnow()
+    user = get_current_user(request)
+    issuer = (user or {}).get("username") or "unknown"
     async with database.async_session() as db:
         result = await db.execute(select(Event).where(Event.id == event_id))
         event = result.scalar_one_or_none()
@@ -3306,6 +3311,7 @@ async def issue_opord(request: Request, event_id: int, background_tasks: Backgro
             )
 
         event.opord_issued_at = now
+        event.opord_issued_by = issuer
         event.updated_at = now
 
         # Get attending members

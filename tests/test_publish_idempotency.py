@@ -264,3 +264,51 @@ async def test_opord_issued_timestamp_is_not_overwritten(auth_client, pub_env, d
     db_session.expire_all()
     ev = await db_session.get(Event, eid)
     assert ev.opord_issued_at == first_at
+
+
+# ─── Issuer tracking (WARNO/OPORD record who issued them) ───────────────────
+
+@pytest.mark.asyncio
+async def test_opord_issue_records_issuer(auth_client, pub_env, db_session):
+    """issue-opord stamps the issuer's NC username, so 'who published this' is answerable."""
+    tok = _csrf(auth_client)
+    eid = pub_env["event_id"]
+    auth_client.post(
+        f"/api/events/{eid}/issue-opord",
+        data={"csrf_token": tok},
+        headers={"X-CSRF-Token": tok},
+    )
+    await _drain()
+    db_session.expire_all()
+    ev = await db_session.get(Event, eid)
+    assert ev.opord_issued_at is not None
+    assert ev.opord_issued_by == "test.soldier"
+
+
+@pytest.mark.asyncio
+async def test_warno_issue_records_issuer(
+    auth_client, db_session, db_sessionmaker, patch_global_session, monkeypatch
+):
+    """issue-warno stamps the issuer's NC username."""
+    import app.routes.events as ev
+
+    event = await make_event(db_session, title="Field Training Exercise")
+    eid = int(event.id)
+    await db_session.commit()
+
+    import app.integrations.email as email_mod
+    monkeypatch.setattr(email_mod, "send_bulk", lambda messages: (len(list(messages)), 0))
+    monkeypatch.setattr(ev.httpx, "AsyncClient", _FakeTalkClient())
+
+    tok = _csrf(auth_client)
+    resp = auth_client.post(
+        f"/api/events/{eid}/issue-warno",
+        data={"csrf_token": tok},
+        headers={"X-CSRF-Token": tok},
+    )
+    assert resp.status_code == 200, resp.text
+
+    db_session.expire_all()
+    ev2 = await db_session.get(Event, eid)
+    assert ev2.warno_issued_at is not None
+    assert ev2.warno_issued_by == "test.soldier"
