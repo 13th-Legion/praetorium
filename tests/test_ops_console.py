@@ -507,3 +507,48 @@ async def test_mobile_card_labels_present_and_tv_css_untouched(
     assert "max-height: 60vh" in tv.text
     assert "overflow-y: auto" in tv.text
 
+
+
+# ─── Roster segmentation (attending / pending / declined) ────────────────────
+
+@pytest.mark.asyncio
+async def test_build_roster_segments_by_rsvp_status(db_session):
+    """The live roster must tag members into attending / pending / declined."""
+    from app.routes.ops_console import _build_roster
+
+    event = await make_event(db_session, title="FTX", category="ftx")
+    att = await make_member(db_session, last_name="Attending")
+    pend = await make_member(db_session, last_name="Pending")
+    decl = await make_member(db_session, last_name="Declined")
+    await make_rsvp(db_session, event, att, status="attending")
+    await make_rsvp(db_session, event, pend, status="pending")
+    await make_rsvp(db_session, event, decl, status="declined")
+    await db_session.commit()
+
+    rows = await _build_roster(db_session, event)
+    seg = {r["member"].last_name: r["segment"] for r in rows if r["row_type"] == "member"}
+
+    assert seg == {"Attending": "attending", "Pending": "pending", "Declined": "declined"}
+
+
+@pytest.mark.asyncio
+async def test_build_roster_checked_in_declined_is_attending_segment(db_session):
+    """A declined member who gets checked in is physically present → attending segment."""
+    from app.routes.ops_console import _build_roster
+
+    event = await make_event(db_session, title="FTX", category="ftx")
+    decl = await make_member(db_session, last_name="Walkin")
+    await make_rsvp(db_session, event, decl, status="declined")
+    await db_session.commit()
+
+    # Manually check in (mirrors manual_checkin)
+    from sqlalchemy import update
+    await db_session.execute(
+        update(EventRSVP).where(EventRSVP.event_id == event.id, EventRSVP.member_id == decl.id)
+        .values(checked_in=True)
+    )
+    await db_session.commit()
+
+    rows = await _build_roster(db_session, event)
+    seg = {r["member"].last_name: r["segment"] for r in rows if r["row_type"] == "member"}
+    assert seg == {"Walkin": "attending"}

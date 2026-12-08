@@ -1369,8 +1369,8 @@ async def event_detail(request: Request, event_id: int):
         declined = [(r, m) for r, m in roster_rows if r.status == "declined"]
         pending = [(r, m) for r, m in roster_rows if r.status == "pending"]
 
-        # Headcount rollup (only meaningful for social/family events)
-        guests_allowed = event.category in ("family_day", "social")
+        # Headcount rollup (social/family + FTX guests)
+        guests_allowed = event.category in ("family_day", "social", "ftx", "mcftx")
         hc_members = len(attending)
         hc_guests = sum((r.guest_count or 0) for r, _ in attending)
         hc_total = hc_members + hc_guests
@@ -1583,8 +1583,8 @@ async def submit_rsvp(request: Request, event_id: int, background_tasks: Backgro
         rsvp = rsvp_result.scalar_one_or_none()
         old_status = rsvp.status if rsvp else None
 
-        # Only honor guest count when it makes sense (social/family events)
-        guests_allowed = event.category in ("family_day", "social")
+        # Only honor guest count for events that support guests
+        guests_allowed = event.category in ("family_day", "social", "ftx", "mcftx")
         event_category = event.category  # capture before session closes
         meal_planning_enabled = event.meal_planning_enabled  # capture before session closes
         from app.services.meals import meal_offer
@@ -1802,7 +1802,7 @@ async def submit_rsvp(request: Request, event_id: int, background_tasks: Backgro
     # Return updated RSVP controls
     return _render_rsvp_controls(
         event_id, new_status,
-        guests_allowed=(event_category in ("family_day", "social")),
+        guests_allowed=(event_category in ("family_day", "social", "ftx", "mcftx")),
         guest_count=(rsvp_guest_count if new_status == "attending" else 0),
         meal_event=(event_category in ("ftx", "mcftx") and meal_planning_enabled),
         meal_plan=(rsvp_meal_plan if new_status == "attending" else False),

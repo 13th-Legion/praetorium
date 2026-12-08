@@ -1,5 +1,6 @@
 {# HTMX Partial: Live Roster Table Body — PP-070b #}
 {# Polled every 10s from ops_console.html #}
+<div style="font-size:13px;font-weight:700;color:#f39c12;margin:16px 0 8px;text-transform:uppercase;letter-spacing:0.05em;">✅ Attending</div>
 <table class="ops-roster-table">
   <thead>
     <tr>
@@ -20,7 +21,7 @@
     </tr>
   </thead>
   <tbody>
-    {% for row in roster %}
+    {% for row in roster if row.segment == 'attending' %}
 
     {# ── Member Row ── #}
     {% if row.row_type == 'member' %}
@@ -257,6 +258,100 @@
     {% endfor %}
   </tbody>
 </table>
+
+
+{# ── Pending (segmented roster) ── #}
+{% set pending_rows = roster | selectattr('segment', 'equalto', 'pending') | list %}
+{% if pending_rows %}
+<div style="font-size:13px;font-weight:700;color:#aaa;margin:20px 0 8px;text-transform:uppercase;letter-spacing:0.05em;">⏳ Pending ({{ pending_rows | length }})</div>
+<table class="ops-roster-table">
+  <thead>
+    <tr>
+      <th>Rank</th><th>Name</th><th>Callsign</th><th>Team</th><th>Status</th>
+      {% if not display_mode or display_mode != 'tv' %}<th>Actions</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in pending_rows %}
+    {% set rsvp = row.rsvp %}{% set member = row.member %}
+    <tr style="color:#8a8a8a;">
+      <td data-label="Rank">{{ member.rank_grade or '—' }}</td>
+      <td data-label="Name"><strong>{{ member.last_name }}</strong>, {{ member.first_name }}</td>
+      <td data-label="Callsign">{{ member.callsign or '—' }}</td>
+      <td data-label="Team">{{ member.team or '—' }}</td>
+      <td data-label="Status">
+        {% if can_checkin %}
+        <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#aaa;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
+          <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
+          <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
+          <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
+        </select>
+        {% else %}
+        <span style="color:#555;font-size:11px;">{{ rsvp.status | capitalize }}</span>
+        {% endif %}
+      </td>
+      {% if not display_mode or display_mode != 'tv' %}
+      <td data-label="Actions">
+        {% if can_checkin %}
+        <form method="POST" action="/events/{{ event.id }}/ops/manual-checkin" style="display:inline;">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <button onclick="this.disabled=true;this.form.submit();" type="submit" class="ops-btn ops-btn-primary" style="font-size:11px;padding:2px 8px;">Check In</button>
+        </form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{# ── Declined (segmented roster) ── #}
+{% set declined_rows = roster | selectattr('segment', 'equalto', 'declined') | list %}
+{% if declined_rows %}
+<div style="font-size:13px;font-weight:700;color:#e74c3c;margin:20px 0 8px;text-transform:uppercase;letter-spacing:0.05em;">❌ Declined ({{ declined_rows | length }})</div>
+<table class="ops-roster-table">
+  <thead>
+    <tr>
+      <th>Rank</th><th>Name</th><th>Callsign</th><th>Team</th><th>Status</th>
+      {% if not display_mode or display_mode != 'tv' %}<th>Actions</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in declined_rows %}
+    {% set rsvp = row.rsvp %}{% set member = row.member %}
+    <tr style="color:#8a8a8a;">
+      <td data-label="Rank">{{ member.rank_grade or '—' }}</td>
+      <td data-label="Name"><strong>{{ member.last_name }}</strong>, {{ member.first_name }}</td>
+      <td data-label="Callsign">{{ member.callsign or '—' }}</td>
+      <td data-label="Team">{{ member.team or '—' }}</td>
+      <td data-label="Status">
+        {% if can_checkin %}
+        <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#e74c3c;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
+          <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
+          <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
+          <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
+        </select>
+        {% else %}
+        <span style="color:#555;font-size:11px;">{{ rsvp.status | capitalize }}</span>
+        {% endif %}
+      </td>
+      {% if not display_mode or display_mode != 'tv' %}
+      <td data-label="Actions">
+        {% if can_checkin %}
+        <form method="POST" action="/events/{{ event.id }}/ops/manual-checkin" style="display:inline;">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <button onclick="this.disabled=true;this.form.submit();" type="submit" class="ops-btn ops-btn-primary" style="font-size:11px;padding:2px 8px;">Check In</button>
+        </form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
 
 <!-- Buddy Pair Modal (rendered inside partial for HTMX refresh support) -->
 {% if can_buddy and show_tactical %}

@@ -1423,7 +1423,7 @@ async def _build_roster(db, event: Event) -> list[dict]:
                 EventRSVP.event_id == event_id,
                 Member.status.in_(("active", "recruit")),
                 or_(
-                    EventRSVP.status == "attending",
+                    EventRSVP.status.in_(("attending", "pending", "declined")),
                     EventRSVP.checked_in == True,
                 ),
             )
@@ -1503,6 +1503,15 @@ async def _build_roster(db, event: Event) -> list[dict]:
         guard = guard_map.get(member.id)
         vex = vex_map.get(member.id)
 
+        # Segment for the segmented live roster: attending (checked-in + RSVP'd
+        # attending), pending, declined.
+        if rsvp.checked_in or rsvp.status == "attending":
+            segment = "attending"
+        elif rsvp.status == "pending":
+            segment = "pending"
+        else:
+            segment = "declined"
+
         rows.append({
             "rsvp": rsvp,
             "member": member,
@@ -1514,6 +1523,7 @@ async def _build_roster(db, event: Event) -> list[dict]:
             "duty": duty_map.get(member.id),
             "immunes": bool(rsvp.immunes),
             "row_type": "member",
+            "segment": segment,
         })
 
     # Append checked-in guests
@@ -1529,6 +1539,7 @@ async def _build_roster(db, event: Event) -> list[dict]:
             "sponsor": sponsor,
             "guard_duty": guest_guard_map.get(guest.id),
             "row_type": "guest",
+            "segment": "attending",
         })
 
     return rows
