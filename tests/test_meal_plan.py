@@ -111,6 +111,29 @@ class TestMealPlanRSVP:
         assert row.meal_paid is False
         assert row.meal_payment_method is None
 
+    async def test_guest_update_while_attending_preserves_meal_and_sets_guest_count(
+        self, auth_client, db_session, patch_global_session
+    ):
+        """Post-attending guest_count update must not demand a meal re-pick or clobber meal_plan."""
+        m = await make_member(db_session, nc_username="test.soldier")
+        ev = await make_event(db_session, category="ftx", title="Meal FTX", rsvp_enabled=True)
+        await make_rsvp(db_session, ev, m, status="attending", meal_plan=True)
+        await db_session.commit()
+
+        tok = _csrf(auth_client)
+        resp = auth_client.post(
+            f"/api/events/{ev.id}/rsvp",
+            data={"status": "attending", "guest_count": "2", "csrf_token": tok},
+            headers={"X-CSRF-Token": tok},
+        )
+        assert resp.status_code == 200, resp.text
+
+        row = (await db_session.execute(
+            select(EventRSVP).where(EventRSVP.event_id == ev.id, EventRSVP.member_id == m.id)
+        )).scalar_one()
+        assert row.guest_count == 2
+        assert row.meal_plan is True
+
 
 # ─── Non-FTX events don't require/use the meal choice ───────────────────────
 

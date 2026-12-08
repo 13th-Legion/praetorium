@@ -1556,15 +1556,6 @@ async def submit_rsvp(request: Request, event_id: int, background_tasks: Backgro
                 '<div style="padding:8px;background:#b71c1c;color:#fff;border-radius:6px;font-size:13px;">RSVP deadline has passed.</div>'
             )
 
-        # Meal plan applies to FTX/MCFTX (when S4 has it enabled for the event).
-        # Attending members MUST choose in/out.
-        meal_event = event.category in ("ftx", "mcftx") and event.meal_planning_enabled
-        if meal_event and new_status == "attending" and raw_meal not in ("in", "out"):
-            return HTMLResponse(
-                '<div style="padding:8px;background:#b71c1c;color:#fff;border-radius:6px;font-size:13px;">Please choose whether you\'re opting into the meal plan (in or out).</div>',
-                status_code=400,
-            )
-
         # Get member
         member_result = await db.execute(
             select(Member).where(Member.nc_username == user.get("username", ""))
@@ -1582,6 +1573,16 @@ async def submit_rsvp(request: Request, event_id: int, background_tasks: Backgro
         )
         rsvp = rsvp_result.scalar_one_or_none()
         old_status = rsvp.status if rsvp else None
+
+        # Meal plan applies to FTX/MCFTX. Required only when NEWLY attending, so a
+        # post-attending guest_count update doesn't demand a meal re-pick.
+        meal_event = event.category in ("ftx", "mcftx") and event.meal_planning_enabled
+        meal_required = meal_event and new_status == "attending" and old_status != "attending"
+        if meal_required and raw_meal not in ("in", "out"):
+            return HTMLResponse(
+                '<div style="padding:8px;background:#b71c1c;color:#fff;border-radius:6px;font-size:13px;">Please choose whether you\'re opting into the meal plan (in or out).</div>',
+                status_code=400,
+            )
 
         # Only honor guest count for events that support guests
         guests_allowed = event.category in ("family_day", "social", "ftx", "mcftx")
@@ -1602,7 +1603,7 @@ async def submit_rsvp(request: Request, event_id: int, background_tasks: Backgro
                 rsvp.meal_paid = False
                 rsvp.meal_payment_method = None
                 rsvp.meal_paid_at = None
-            elif meal_event:
+            elif meal_event and (old_status != "attending" or raw_meal in ("in", "out")):
                 rsvp.meal_plan = meal_plan
         else:
             rsvp = EventRSVP(

@@ -281,11 +281,14 @@
       <td data-label="Team">{{ member.team or '—' }}</td>
       <td data-label="Status">
         {% if can_checkin %}
-        <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#aaa;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
-          <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
-          <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
-          <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
-        </select>
+        <form style="display:inline; margin:0;">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#aaa;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
+            <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
+            <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
+            <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
+          </select>
+        </form>
         {% else %}
         <span style="color:#555;font-size:11px;">{{ rsvp.status | capitalize }}</span>
         {% endif %}
@@ -327,11 +330,14 @@
       <td data-label="Team">{{ member.team or '—' }}</td>
       <td data-label="Status">
         {% if can_checkin %}
-        <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#e74c3c;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
-          <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
-          <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
-          <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
-        </select>
+        <form style="display:inline; margin:0;">
+          <input type="hidden" name="member_id" value="{{ member.id }}">
+          <select name="status" hx-post="/events/{{ event.id }}/ops/override-rsvp" hx-target="#ops-roster" hx-swap="innerHTML" style="font-size:11px;padding:2px 4px;background:#111;color:#e74c3c;border:1px solid #444;border-radius:3px;cursor:pointer;font-weight:600;">
+            <option value="attending" {% if rsvp.status == 'attending' %}selected{% endif %}>⏳ Attending</option>
+            <option value="declined" {% if rsvp.status == 'declined' %}selected{% endif %}>❌ Declined</option>
+            <option value="pending" {% if rsvp.status not in ['attending', 'declined'] %}selected{% endif %}>Pending</option>
+          </select>
+        </form>
         {% else %}
         <span style="color:#555;font-size:11px;">{{ rsvp.status | capitalize }}</span>
         {% endif %}
