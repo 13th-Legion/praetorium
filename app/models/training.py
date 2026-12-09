@@ -64,6 +64,8 @@ class TradocItem(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     optional: Mapped[bool] = mapped_column(Boolean, default=False)  # extra/non-required (e.g. adv/expert land nav)
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # soft-delete
+    archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime)  # when soft-deleted
+    archived_by: Mapped[Optional[str]] = mapped_column(String(64))    # NC username who archived
 
     # ── Documentation ────────────────────────────────────────────────────────
     # doc_type: 'none' = no doc, 'markdown' = in-app authored markdown (doc_body),

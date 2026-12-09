@@ -4,6 +4,7 @@ Roles allowed: command, s3, admin.
 """
 
 import logging
+from datetime import datetime
 
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import RedirectResponse
@@ -317,6 +318,7 @@ async def subject_archive(request: Request, item_id: int):
     """Soft-delete (archive) or restore a subject. Sign-off history is preserved."""
     form = await request.form()
     unarchive = bool((form.get("unarchive") or "").strip())
+    username = (get_current_user(request) or {}).get("username") or "unknown"
     async with database.async_session() as db:
         it = (await db.execute(
             select(TradocItem).where(TradocItem.id == item_id)
@@ -324,6 +326,12 @@ async def subject_archive(request: Request, item_id: int):
         if not it:
             raise HTTPException(status_code=404, detail="Subject not found")
         it.archived = not unarchive
+        if it.archived:
+            it.archived_at = datetime.utcnow()
+            it.archived_by = username
+        else:
+            it.archived_at = None
+            it.archived_by = None
         await db.commit()
     log.info(f"TRADOC subject {item_id} archived={it.archived}")
     return RedirectResponse(url="/training/tradoc", status_code=303)
