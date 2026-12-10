@@ -10,6 +10,13 @@
     <div class="s4-header">
         <h2>🍽️ Meals &amp; Headcount</h2>
         <div class="subtitle">Per-FTX meal plan. Headcount auto-derives from attending RSVPs + guests. April and October MCFTXs run Thursday–Sunday.</div>
+        <div style="margin-top:10px;">
+            {% if history %}
+            <a href="/api/s4/meals" class="s4-btn s4-btn-sm">← Back to upcoming</a>
+            {% else %}
+            <a href="/api/s4/meals?history=1" class="s4-btn s4-btn-sm">📅 View past FTXs</a>
+            {% endif %}
+        </div>
     </div>
 
     {% if can_approve %}
@@ -138,7 +145,7 @@
         {% endfor %}
     </div>
     {% else %}
-    <div class="s4-card"><div class="s4-empty">No upcoming FTX/MCFTX events.</div></div>
+    <div class="s4-card"><div class="s4-empty">{% if history %}No past FTX/MCFTX events.{% else %}No upcoming FTX/MCFTX events.{% endif %}</div></div>
     {% endif %}
 </div>
 {% endblock %}
