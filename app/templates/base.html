@@ -138,6 +138,7 @@
             </div>
             <a href="/events" class="nav-link">📅 Events</a>
             <a href="https://cloud.13thlegion.org/apps/spreed" target="_blank" class="nav-link">💬 Talk ↗</a>
+            <a href="/store" class="nav-link">🛒 Store</a>
             {% set shop_roles = namespace(shops=[]) %}
             {% if "s1_lead" in user.roles or "command" in user.roles or "admin" in user.roles %}
                 {% set _ = shop_roles.shops.append("s1") %}

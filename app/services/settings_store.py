@@ -126,6 +126,11 @@ def warno_talk_room() -> str:
     return get_str("warno_talk_room", "atnd3vgf")
 
 
+def store_url() -> str:
+    """External merch storefront (StickerMule). Swappable without a code change."""
+    return get_str("store_url", "https://www.stickermule.com/legioxiii")
+
+
 def max_shops() -> int:
     return get_int("max_shops", 2)
 
