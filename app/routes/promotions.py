@@ -280,7 +280,10 @@ async def promotions_dashboard(request: Request):
             "notes": s.notes or "",
             "allowed_ranks": _allowed_rank_changes(s.from_rank or ""),
         })
-    staged_rows.sort(key=lambda r: (r["last_name"], r["first_name"]))
+    # Lowest rank first, then ascend — formation order, not manual placement.
+    staged_rows.sort(key=lambda r: (
+        _rank_index().get(r["to_rank"], 99), r["last_name"], r["first_name"]
+    ))
 
     # Optional filter: show only members RSVP'd attending to the upcoming FTX
     filter_ftx = request.query_params.get("ftx") == "1"
@@ -781,6 +784,7 @@ async def export_formation(request: Request):
             "from_abbr": _ranks.abbr_map().get(s.from_rank, s.from_rank or "—"),
             "to_abbr": _ranks.abbr_map().get(s.to_rank, s.to_rank),
             "to_title": _ranks.title_map().get(s.to_rank, ""),
+            "to_rank": s.to_rank,
             "action_label": _action_label(s.action_type),
             "action_type": s.action_type,
             "is_officer": s.is_officer,
@@ -794,7 +798,10 @@ async def export_formation(request: Request):
         elif (not s.is_officer) and (s.to_rank or "").split("-")[0] in ("E", "W"):
             show_enlisted_oath = True
 
-    rows.sort(key=lambda r: (r["last_name"], r["first_name"]))
+    # Lowest rank first, then ascend — same order as the staged panel.
+    rows.sort(key=lambda r: (
+        _rank_index().get(r["to_rank"], 99), r["last_name"], r["first_name"]
+    ))
 
     return templates.TemplateResponse("pages/promotion_formation.html", {
         "request": request,
