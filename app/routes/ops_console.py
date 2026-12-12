@@ -1107,6 +1107,9 @@ async def auto_assign_guard(request: Request, event_id: int):
         if not slots:
             raise HTTPException(status_code=400, detail="No guard slots configured")
 
+        # Clear existing assignments so re-running produces a fresh roster.
+        await db.execute(delete(EventGuardDuty).where(EventGuardDuty.event_id == event_id))
+
         targets = await _guard_auto_assign_targets(db, event_id)
 
         # People per slot: explicit value, else even distribution.
