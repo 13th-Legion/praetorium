@@ -310,11 +310,11 @@ async def meals_page(request: Request, db: AsyncSession = Depends(get_db)):
     member = await _current_member(request, db)
 
     history = request.query_params.get("history") == "1"
+    all_events = await _ftx_events(db)
     if history:
-        _now = now_ct()
-        events = [e for e in await _ftx_events(db, upcoming_only=False) if e.date_start < _now]
+        events = [e for e in all_events if e.finalized_at is not None]
     else:
-        events = await _ftx_events(db, upcoming_only=True)
+        events = [e for e in all_events if e.finalized_at is None]
     plans = {p.event_id: p for p in (await db.execute(select(S4MealPlan))).scalars().all()}
     headcounts: dict[int, int] = {}
     meal_headcounts: dict[int, int] = {}
