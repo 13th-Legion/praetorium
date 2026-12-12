@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import io
 import math
+import random
 import time
 from datetime import datetime
 from typing import Optional
@@ -801,9 +802,9 @@ async def pair_buddy(
 async def auto_pair_buddies(request: Request, event_id: int):
     """Auto-assign battle buddies for checked-in, unpaired members.
 
-    Pairs each unpatched member (no patch_date) with a patched member, then
-    pairs leftover patched members together. Leftover unpatched members stay
-    unpaired — never two unpatched together.
+    Pairs each unpatched member (no patch_date) with a random patched member,
+    then pairs leftover patched members together. Leftover unpatched members
+    stay unpaired — never two unpatched together.
     """
     async with database.async_session() as db:
         await _get_event_or_404(db, event_id)
@@ -833,12 +834,14 @@ async def auto_pair_buddies(request: Request, event_id: int):
             m for m in checked_in
             if m.id not in paired_ids and m.id not in excluded_ids
         ]
-        available.sort(key=lambda m: (m.last_name.lower(), m.first_name.lower()))
-
         patched = [m for m in available if m.patch_date]
         unpatched = [m for m in available if not m.patch_date]
 
-        # 1) Each unpatched member gets a patched buddy.
+        # Shuffle both pools so pairings are random, not alphabetical adjacency.
+        random.shuffle(patched)
+        random.shuffle(unpatched)
+
+        # 1) Each unpatched member gets a random patched buddy.
         new_pairs = list(zip(patched, unpatched))
         # 2) Leftover patched members pair with each other.
         leftover_patched = patched[len(unpatched):]
