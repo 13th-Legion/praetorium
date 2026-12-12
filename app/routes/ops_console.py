@@ -1090,14 +1090,15 @@ async def unassign_guard_post(request: Request, event_id: int, assignment_id: in
 @router.post("/events/{event_id}/ops/guard/auto-assign", response_class=HTMLResponse)
 @require_role(*S1_S2_CMD_ROLES)
 async def auto_assign_guard(request: Request, event_id: int):
-    """Auto-distribute checked-in members evenly across guard slots."""
+    """Auto-distribute checked-in members across guard slots, battle buddies together."""
     user = get_current_user(request)
     username = user.get("username", "unknown")
+    form = await request.form()
+    pps_raw = (form.get("people_per_slot") or "").strip()
 
     async with database.async_session() as db:
         await _get_event_or_404(db, event_id)
 
-        # Get slots
         slot_result = await db.execute(
             select(EventGuardSlot).where(EventGuardSlot.event_id == event_id)
             .order_by(EventGuardSlot.slot_number)
@@ -1106,24 +1107,70 @@ async def auto_assign_guard(request: Request, event_id: int):
         if not slots:
             raise HTTPException(status_code=400, detail="No guard slots configured")
 
-        # Checked-in, not immunes, not already assigned. Guests appended in PP-325.
         targets = await _guard_auto_assign_targets(db, event_id)
 
-        # Distribute
-        for i, (member_id, guest_id) in enumerate(targets):
-            slot = slots[i % len(slots)]
-            duty = EventGuardDuty(
-                event_id=event_id,
-                slot_id=slot.id,
-                slot_number=slot.slot_number,
-                slot_label=slot.slot_label,
-                set_label=slot.set_label,
-                member_id=member_id,
-                guest_id=guest_id,
-                assigned_by=username,
-                created_at=datetime.utcnow(),
-            )
-            db.add(duty)
+        # People per slot: explicit value, else even distribution.
+        per_slot = int(pps_raw) if pps_raw.isdigit() else max(1, -(-len(targets) // len(slots)))
+
+        # Members (battle buddies) vs guests (no buddies).
+        member_targets = [t for t in targets if t[0] is not None]
+        guest_targets = [t for t in targets if t[1] is not None]
+
+        buddy_map: dict[int, int] = {}
+        pair_rows = await db.execute(
+            select(EventBuddyPair).where(EventBuddyPair.event_id == event_id)
+        )
+        for p in pair_rows.scalars().all():
+            if p.member_a_id and p.member_b_id:
+                buddy_map[p.member_a_id] = p.member_b_id
+                buddy_map[p.member_b_id] = p.member_a_id
+
+        member_ids = [t[0] for t in member_targets]
+        member_set = set(member_ids)
+        used: set[int] = set()
+        groups: list[list[tuple[Optional[int], Optional[int]]]] = []
+        for mid in member_ids:
+            if mid in used:
+                continue
+            buddy = buddy_map.get(mid)
+            if buddy is not None and buddy in member_set and buddy not in used:
+                groups.append([(mid, None), (buddy, None)])
+                used.add(mid)
+                used.add(buddy)
+            else:
+                groups.append([(mid, None)])
+                used.add(mid)
+        for (_m, gid) in guest_targets:
+            groups.append([(None, gid)])
+
+        random.shuffle(groups)
+
+        # Distribute groups: least-loaded slot with room, else least-loaded slot.
+        loads = [0] * len(slots)
+        plan: list[list[tuple[Optional[int], Optional[int]]]] = [[] for _ in slots]
+        for group in groups:
+            size = len(group)
+            room = [i for i in range(len(slots)) if loads[i] + size <= per_slot]
+            if room:
+                idx = min(room, key=lambda i: loads[i])
+            else:
+                idx = min(range(len(slots)), key=lambda i: loads[i])
+            loads[idx] += size
+            plan[idx].extend(group)
+
+        for i, slot in enumerate(slots):
+            for (member_id, guest_id) in plan[i]:
+                db.add(EventGuardDuty(
+                    event_id=event_id,
+                    slot_id=slot.id,
+                    slot_number=slot.slot_number,
+                    slot_label=slot.slot_label,
+                    set_label=slot.set_label,
+                    member_id=member_id,
+                    guest_id=guest_id,
+                    assigned_by=username,
+                    created_at=datetime.utcnow(),
+                ))
 
         await db.commit()
 

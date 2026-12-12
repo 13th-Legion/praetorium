@@ -71,9 +71,14 @@
         </div>
       </form>
       {% if guard_slots %}
-      <form method="POST" action="/events/{{ event.id }}/ops/guard/auto-assign" style="margin-top:8px;">
-        <button onclick="this.disabled=true;this.form.submit();" type="submit" class="ops-btn ops-btn-primary" style="width:100%;">
-          ⚡ Auto-assign checked-in members and guests to slots
+      <form method="POST" action="/events/{{ event.id }}/ops/guard/auto-assign" style="margin-top:8px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+        <div>
+          <label style="display:block;font-size:11px;color:#666;margin-bottom:3px;">People per slot</label>
+          <input type="number" name="people_per_slot" min="1" max="8" placeholder="Auto"
+                 style="width:70px;padding:6px;background:#111;border:1px solid #333;color:#ccc;border-radius:4px;font-size:13px;">
+        </div>
+        <button onclick="this.disabled=true;this.form.submit();" type="submit" class="ops-btn ops-btn-primary">
+          ⚡ Auto-assign (buddies together)
         </button>
       </form>
       {% endif %}
