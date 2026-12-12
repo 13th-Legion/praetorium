@@ -1154,10 +1154,9 @@ async def auto_assign_guard(request: Request, event_id: int):
         for group in groups:
             size = len(group)
             room = [i for i in range(len(slots)) if loads[i] + size <= per_slot]
-            if room:
-                idx = min(room, key=lambda i: loads[i])
-            else:
-                idx = min(range(len(slots)), key=lambda i: loads[i])
+            if not room:
+                continue  # no room without splitting a buddy pair — leave unassigned
+            idx = min(room, key=lambda i: loads[i])
             loads[idx] += size
             plan[idx].extend(group)
 
