@@ -101,12 +101,13 @@ async def set_threat_level(request: Request, db: AsyncSession = Depends(get_db))
     # Broadcast as a full announcement: NC Announcement Center + T1 · Announcements
     # NC Talk room (posted by the Tesserarius bot) + in-portal notification.
     poster_name = user.get("display_name", user.get("uid", "Command"))
-    ann_subject = f"TLAS \u2192 {config['label'].upper()}"
+    circle = config.get("circle", "")
+    ann_subject = f"TLAS \u2192 {circle} {config['label'].upper()} {circle}"
     risk = config.get("risk", "")
     checkin = config.get("checkin", "")
     supply_kit = config.get("supply_kit", "")
     measures = config.get("measures", [])
-    body_lines = [f"<p><strong>Threat Level is now {config['label'].upper()}.</strong> {risk}</p>"]
+    body_lines = [f"<p><strong>Threat Level is now {circle} {config['label'].upper()} {circle}.</strong> {risk}</p>"]
     if supply_kit:
         body_lines.append(f"<p><strong>Supply kit:</strong> {supply_kit}</p>")
     if checkin:

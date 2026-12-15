@@ -26,6 +26,7 @@ TLAS_CONFIG = {
         "risk": "Low risk of emergency / disaster",
         "color_hex": "#2e7d32",
         "color_bg": "#e8f5e9",
+        "circle": "🟢",
         "supply_kit": "3-day",
         "checkin": "Monday before 2100 hrs",
         "measures": [
@@ -40,6 +41,7 @@ TLAS_CONFIG = {
         "risk": "General risk of emergency / disaster",
         "color_hex": "#1565c0",
         "color_bg": "#e3f2fd",
+        "circle": "🔵",
         "supply_kit": "6-day",
         "checkin": "Monday / Thursday before 2100 hrs",
         "measures": [
@@ -55,6 +57,7 @@ TLAS_CONFIG = {
         "risk": "Significant risk of emergency / disaster",
         "color_hex": "#f9a825",
         "color_bg": "#fffde7",
+        "circle": "🟡",
         "supply_kit": "12-day",
         "checkin": "Monday / Wednesday / Saturday before 2100 hrs",
         "measures": [
@@ -70,6 +73,7 @@ TLAS_CONFIG = {
         "risk": "High risk of emergency / disaster",
         "color_hex": "#e65100",
         "color_bg": "#fff3e0",
+        "circle": "🟠",
         "supply_kit": "12-day (cumulative)",
         "checkin": "Monday / Wednesday / Friday / Sunday before 2100 hrs",
         "measures": [
@@ -83,6 +87,7 @@ TLAS_CONFIG = {
         "risk": "Imminent threat of emergency / disaster",
         "color_hex": "#b71c1c",
         "color_bg": "#ffebee",
+        "circle": "🔴",
         "supply_kit": "12-day (cumulative)",
         "checkin": "Daily before 2100 hrs",
         "measures": [
@@ -99,6 +104,7 @@ TLAS_CONFIG = {
         "risk": "Complete domestic breakdown",
         "color_hex": "#000000",
         "color_bg": "#212121",
+        "circle": "⚫",
         "supply_kit": "N/A — Bug Out",
         "checkin": "Emergency comms — FRS / CB / HAM Radio",
         "measures": [
