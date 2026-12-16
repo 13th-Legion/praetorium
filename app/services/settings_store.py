@@ -126,6 +126,11 @@ def warno_talk_room() -> str:
     return get_str("warno_talk_room", "atnd3vgf")
 
 
+def events_talk_room() -> str:
+    """T2 · Events Talk room token — new events cross-post here."""
+    return get_str("events_talk_room", "4i7a6xe7")
+
+
 def store_url() -> str:
     """External merch storefront (StickerMule). Swappable without a code change."""
     return get_str("store_url", "https://www.stickermule.com/legioxiii")

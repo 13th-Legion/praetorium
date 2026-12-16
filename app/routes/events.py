@@ -127,6 +127,10 @@ def WARNO_TALK_ROOM() -> str:
     return _settings_store.warno_talk_room()
 
 
+def EVENTS_TALK_ROOM() -> str:
+    return _settings_store.events_talk_room()
+
+
 def _subject_date_suffix(date_start, date_end=None):
     """Return an email-subject date suffix like ": 10-12 JUL 26" or ": 10 JUL 26".
     Uses local (CDT) event dates. Returns "" if no start date."""
@@ -2120,6 +2124,28 @@ async def create_event(request: Request):
             db, "event", notif_title, body=notif_body,
             link=f"/events/{first_event.id}", icon="📅"
         )
+
+        # Cross-post the new event to the T2 · Events Talk room.
+        try:
+            _d = _fmt_ct_stored(first_event.date_start)
+            _dstr = _d.strftime("%a %d %b %Y").upper().lstrip("0") + f" @ {_d.strftime('%H%M')} {_d.strftime('%Z')}"
+            _ev_msg = (
+                f"📅 **New Event: {title}**\n\n"
+                f"📆 {_dstr}\n"
+                f"📍 {first_event.location or 'TBD'}\n\n"
+                f"RSVP and details on the Portal.\n"
+                f"🔗 {PORTAL_BASE}/events/{first_event.id}"
+            )
+            async with httpx.AsyncClient(timeout=15) as client:
+                await client.post(
+                    f"{get_settings().nc_url}/ocs/v2.php/apps/spreed/api/v1/chat/{EVENTS_TALK_ROOM()}",
+                    headers={"OCS-APIRequest": "true", "Accept": "application/json"},
+                    auth=(NC_TALK_USER, NC_TALK_PASS),
+                    data={"message": _ev_msg},
+                )
+        except Exception:
+            # Cross-post failure must never block event creation.
+            pass
 
     if len(starts) > 1:
         msg = f'✅ Series "{title}" created — {len(starts)} occurrences.'
