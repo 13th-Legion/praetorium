@@ -117,6 +117,7 @@ async def upcoming_trainings(limit=6):
             LEFT JOIN members m ON e.instructor_id = m.id
             WHERE e.title ILIKE '%Online Training%'
               AND e.date_start >= (NOW() AT TIME ZONE 'America/Chicago') - INTERVAL '2 hours'
+              AND e.status != 'cancelled'
             ORDER BY e.date_start
             LIMIT :lim
         """), {"lim": limit})
