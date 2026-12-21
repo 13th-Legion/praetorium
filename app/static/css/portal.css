@@ -287,6 +287,17 @@ a:hover { color: var(--accent-hover); }
     border-radius: 4px;
 }
 
+/* Uniform inline form flash (shared with shop sign-up, contact edit, etc.) */
+.su-flash {
+    border-radius: 5px;
+    padding: 8px 12px;
+    font-size: 13px;
+    margin-bottom: 10px;
+    line-height: 1.5;
+}
+.su-flash.su-ok { background: #1e4620; color: #9be89e; }
+.su-flash.su-err { background: #4a1414; color: #f3a6a6; }
+
 /* Page Header */
 .page-header {
     display: flex;

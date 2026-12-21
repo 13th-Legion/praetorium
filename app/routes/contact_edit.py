@@ -125,23 +125,47 @@ async def save_contact(request: Request, db: AsyncSession = Depends(get_db)):
     member = await _get_own_member(request, db)
     form = await request.form()
 
+    # Values submitted (for re-rendering the form with an error, so the member
+    # does not lose their input when a policy check rejects the save).
+    values = {
+        "phone": (form.get("phone") or "").strip(),
+        "personal_email": (form.get("personal_email") or "").strip(),
+        "address": (form.get("address") or "").strip(),
+        "city": (form.get("city") or "").strip(),
+        "state": (form.get("state") or "").strip(),
+        "zip_code": (form.get("zip_code") or "").strip(),
+        "emergency_contact": (form.get("emergency_contact") or "").strip(),
+        "emergency_phone": (form.get("emergency_phone") or "").strip(),
+    }
+
+    def _err(msg: str):
+        """Re-render the edit form with the policy error shown (status 200 so
+        HTMX swaps it into the card; a 400 would not swap and the member would
+        see nothing happen)."""
+        return templates.TemplateResponse("partials/contact_edit.html", {
+            "request": request,
+            "member": member,
+            "error": msg,
+            "values": values,
+        })
+
     # Contact fields
-    member.phone = form.get("phone", "").strip() or None
-    member.address = form.get("address", "").strip() or None
-    member.city = form.get("city", "").strip() or None
-    member.state = form.get("state", "TX").strip().upper() or "TX"
-    member.zip_code = form.get("zip_code", "").strip() or None
+    member.phone = values["phone"] or None
+    member.address = values["address"] or None
+    member.city = values["city"] or None
+    member.state = values["state"].upper() or "TX"
+    member.zip_code = values["zip_code"] or None
     # Unit policy: the personal address may be anything EXCEPT the member's own
     # official Proton address — it exists so there is a second way to reach
     # them. 27 members had it set to a byte-for-byte copy of their official
     # address when the policy was written, which made it useless.
-    _personal = form.get("personal_email", "").strip() or None
+    _personal = values["personal_email"] or None
     _ok, _why = email_policy.validate_personal(_personal, member.email)
     if not _ok:
-        raise HTTPException(status_code=400, detail=_why)
+        return _err(_why)
     member.personal_email = _personal
-    member.emergency_contact = form.get("emergency_contact", "").strip() or None
-    member.emergency_phone = form.get("emergency_phone", "").strip() or None
+    member.emergency_contact = values["emergency_contact"] or None
+    member.emergency_phone = values["emergency_phone"] or None
 
     # --- Auto-parse a full one-line address into city/state/zip ---
     from app.geo import split_oneline_into_fields

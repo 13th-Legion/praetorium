@@ -6,13 +6,15 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
-from fastapi import FastAPI, Request, Form
+from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import select
+
+import json
 
 from config import get_settings
 from app import database
@@ -287,6 +289,45 @@ app.add_middleware(
 # stack + return a clean response (HTMX-aware). Sentry (if enabled) captures
 # automatically via its integration; this guarantees a log line either way.
 _exc_logger = _logging_sentry.getLogger("praetorium.errors")
+
+
+@app.exception_handler(HTTPException)
+async def _http_exception_handler(request: Request, exc: HTTPException):
+    """Uniform error rendering for policy/validation rejections.
+
+    FastAPI's default handler dumps a bare JSON `{"detail": ...}` page, which
+    tells a member WHY a save was refused but reads like a crash. Render the
+    same uniform error styling the rest of the portal uses instead, while
+    keeping JSON for API consumers (Accept: application/json) and HTMX
+    fragments for HTMX requests.
+    """
+    detail = exc.detail if isinstance(exc.detail, str) else json.dumps(exc.detail)
+    if request.headers.get("HX-Request") == "true":
+        # HTMX swaps only 2xx by default, so surface the message in the
+        # swap target with a 200.
+        return HTMLResponse(
+            f'<div class="su-flash su-err">⚠️ {detail}</div>',
+            status_code=200,
+        )
+    accept = request.headers.get("accept", "")
+    if "application/json" in accept:
+        return JSONResponse({"detail": detail}, status_code=exc.status_code)
+    return HTMLResponse(
+        f"<!doctype html><html><head><title>Request rejected</title>"
+        f"<style>body{{font-family:system-ui,sans-serif;background:#1a1a2e;"
+        f"color:#ddd;display:flex;align-items:center;justify-content:center;"
+        f"height:100vh;margin:0;text-align:center;}}"
+        f".box{{max-width:480px;padding:32px;border:1px solid #333;"
+        f"border-radius:10px;background:#1a1a2e;}}"
+        f"h1{{font-size:20px;margin:0 0 12px;color:#ef5350;}}"
+        f"p{{color:#ccc;line-height:1.5;}}"
+        f"a{{color:#d4a537;}}"
+        f"</style></head><body><div class='box'>"
+        f"<h1>⚠️ That didn't save</h1><p>{detail}</p>"
+        f"<p><a href='javascript:history.back()'>← Go back</a></p>"
+        f"</div></body></html>",
+        status_code=exc.status_code,
+    )
 
 
 @app.exception_handler(Exception)
